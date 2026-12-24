@@ -299,43 +299,43 @@ export type Database = {
       }
       profiles: {
         Row: {
-          academic_year: number | null
           avatar_url: string | null
           bio: string | null
           city: string | null
           created_at: string
-          faculty: string | null
+          education_stage: string | null
           full_name: string
           governorate: string | null
+          grade_level: string | null
           id: string
-          university: string | null
+          school_name: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
-          academic_year?: number | null
           avatar_url?: string | null
           bio?: string | null
           city?: string | null
           created_at?: string
-          faculty?: string | null
+          education_stage?: string | null
           full_name: string
           governorate?: string | null
+          grade_level?: string | null
           id: string
-          university?: string | null
+          school_name?: string | null
           updated_at?: string
         }
         Update: {
-          academic_year?: number | null
           avatar_url?: string | null
           bio?: string | null
           city?: string | null
           created_at?: string
-          faculty?: string | null
+          education_stage?: string | null
           full_name?: string
           governorate?: string | null
+          grade_level?: string | null
           id?: string
-          university?: string | null
+          school_name?: string | null
           updated_at?: string
         }
         Relationships: []
