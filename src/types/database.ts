@@ -17,33 +17,53 @@ export type Database = {
       categories: {
         Row: {
           created_at: string
+          description_ar: string | null
+          icon_name: string | null
           id: string
+          image_url: string | null
           is_active: boolean
           name_ar: string
           name_en: string
+          parent_id: string | null
           slug: string
           sort_order: number
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          description_ar?: string | null
+          icon_name?: string | null
           id?: string
+          image_url?: string | null
           is_active?: boolean
           name_ar: string
           name_en: string
+          parent_id?: string | null
           slug: string
           sort_order?: number
         }
         Update: {
           created_at?: string
+          description_ar?: string | null
+          icon_name?: string | null
           id?: string
+          image_url?: string | null
           is_active?: boolean
           name_ar?: string
           name_en?: string
+          parent_id?: string | null
           slug?: string
           sort_order?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       conversations: {
         Row: {
@@ -186,12 +206,14 @@ export type Database = {
           exchange_preferences: string | null
           faculty: string | null
           governorate: string
+          grade_level: string | null
           id: string
           item_condition: string
           listing_mode: string
           owner_id: string
           price_egp: number | null
           status: string
+          subject: string | null
           title: string
           university: string | null
           updated_at: string
@@ -207,12 +229,14 @@ export type Database = {
           exchange_preferences?: string | null
           faculty?: string | null
           governorate: string
+          grade_level?: string | null
           id?: string
           item_condition: string
           listing_mode: string
           owner_id?: string
           price_egp?: number | null
           status?: string
+          subject?: string | null
           title: string
           university?: string | null
           updated_at?: string
@@ -227,12 +251,14 @@ export type Database = {
           exchange_preferences?: string | null
           faculty?: string | null
           governorate?: string
+          grade_level?: string | null
           id?: string
           item_condition?: string
           listing_mode?: string
           owner_id?: string
           price_egp?: number | null
           status?: string
+          subject?: string | null
           title?: string
           university?: string | null
           updated_at?: string
@@ -297,6 +323,99 @@ export type Database = {
           },
         ]
       }
+      notification_preferences: {
+        Row: {
+          admin_notices_enabled: boolean
+          listing_status_enabled: boolean
+          listing_updates_enabled: boolean
+          new_message_enabled: boolean
+          push_enabled: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_notices_enabled?: boolean
+          listing_status_enabled?: boolean
+          listing_updates_enabled?: boolean
+          new_message_enabled?: boolean
+          push_enabled?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          admin_notices_enabled?: boolean
+          listing_status_enabled?: boolean
+          listing_updates_enabled?: boolean
+          new_message_enabled?: boolean
+          push_enabled?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          data: NonNullable<Json>
+          id: string
+          is_read: boolean
+          push_error: string | null
+          push_status: string
+          read_at: string | null
+          recipient_id: string
+          source_entity_id: string | null
+          title: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          data?: NonNullable<Json>
+          id?: string
+          is_read?: boolean
+          push_error?: string | null
+          push_status?: string
+          read_at?: string | null
+          recipient_id: string
+          source_entity_id?: string | null
+          title: string
+          type: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          id?: string
+          is_read?: boolean
+          push_error?: string | null
+          push_status?: string
+          read_at?: string | null
+          recipient_id?: string
+          source_entity_id?: string | null
+          title?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -340,6 +459,51 @@ export type Database = {
         }
         Relationships: []
       }
+      push_tokens: {
+        Row: {
+          created_at: string
+          device_name: string | null
+          expo_push_token: string
+          id: string
+          is_active: boolean
+          last_used_at: string
+          platform: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          device_name?: string | null
+          expo_push_token: string
+          id?: string
+          is_active?: boolean
+          last_used_at?: string
+          platform: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          device_name?: string | null
+          expo_push_token?: string
+          id?: string
+          is_active?: boolean
+          last_used_at?: string
+          platform?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reports: {
         Row: {
           created_at: string
@@ -348,6 +512,7 @@ export type Database = {
           reason: string
           reporter_id: string
           status: string
+          target_conversation_id: string | null
           target_listing_id: string | null
           target_user_id: string | null
         }
@@ -359,6 +524,7 @@ export type Database = {
           reason: string
           reporter_id?: string
           status?: string
+          target_conversation_id?: string | null
           target_listing_id?: string | null
           target_user_id?: string | null
         }
@@ -369,6 +535,7 @@ export type Database = {
           reason?: string
           reporter_id?: string
           status?: string
+          target_conversation_id?: string | null
           target_listing_id?: string | null
           target_user_id?: string | null
         }
@@ -378,6 +545,13 @@ export type Database = {
             columns: ["reporter_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_target_conversation_id_fkey"
+            columns: ["target_conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
             referencedColumns: ["id"]
           },
           {
@@ -396,9 +570,213 @@ export type Database = {
           },
         ]
       }
+      seller_ratings: {
+        Row: {
+          comment: string | null
+          created_at: string
+          id: string
+          listing_id: string
+          rater_id: string
+          rating: number
+          seller_id: string
+          transaction_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          listing_id: string
+          rater_id?: string
+          rating: number
+          seller_id: string
+          transaction_id: string
+          updated_at?: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          listing_id?: string
+          rater_id?: string
+          rating?: number
+          seller_id?: string
+          transaction_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_ratings_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seller_ratings_rater_id_fkey"
+            columns: ["rater_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seller_ratings_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seller_ratings_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: true
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transactions: {
+        Row: {
+          buyer_confirmed_at: string | null
+          buyer_id: string
+          cancelled_at: string | null
+          cancelled_by: string | null
+          completed_at: string | null
+          conversation_id: string
+          created_at: string
+          id: string
+          listing_id: string
+          seller_confirmed_at: string
+          seller_id: string
+          status: string
+          transaction_type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_confirmed_at?: string | null
+          buyer_id: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          completed_at?: string | null
+          conversation_id: string
+          created_at?: string
+          id?: string
+          listing_id: string
+          seller_confirmed_at?: string
+          seller_id?: string
+          status?: string
+          transaction_type: string
+          updated_at?: string
+        }
+        Update: {
+          buyer_confirmed_at?: string | null
+          buyer_id?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          completed_at?: string | null
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          listing_id?: string
+          seller_confirmed_at?: string
+          seller_id?: string
+          status?: string
+          transaction_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_buyer_id_fkey"
+            columns: ["buyer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
-      [_ in never]: never
+      seller_rating_summaries: {
+        Row: {
+          average_rating: number | null
+          ratings_count: number | null
+          seller_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "seller_ratings_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       [_ in never]: never
