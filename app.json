@@ -26,10 +26,28 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "يحتاج تطبيق بِدَال إلى إذن الوصول للصور لاختيار صورتك الشخصية."
+        }
+      ],
+      "expo-font",
+      "expo-notifications"
     ],
     "extra": {
-      "supportsRTL": true
-    }
+      "supportsRTL": true,
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0eccf9f9-ec09-44e8-b90d-c002d52dbb59"
+      }
+    },
+    "owner": "omar044"
   }
 }
