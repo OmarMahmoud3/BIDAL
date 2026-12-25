@@ -17,8 +17,8 @@ export const LISTING_MODES = {
     id: 'sale',
     labelAr: 'بيع',
   },
-  gift: {
-    id: 'gift',
+  free: {
+    id: 'free',
     labelAr: 'إهداء',
   },
 } as const;

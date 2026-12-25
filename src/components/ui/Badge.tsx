@@ -10,6 +10,7 @@ export type BadgeTone =
   | 'primary'
   | 'exchange'
   | 'sale'
+  | 'free'
   | 'gift'
   | 'success'
   | 'warning'
@@ -26,6 +27,7 @@ const toneMap: Record<BadgeTone, { bg: ColorToken; text: ColorToken }> = {
   primary: { bg: 'primarySoft', text: 'primary' },
   exchange: { bg: 'modeExchangeSoft', text: 'modeExchange' },
   sale: { bg: 'modeSaleSoft', text: 'modeSale' },
+  free: { bg: 'modeGiftSoft', text: 'modeGift' },
   gift: { bg: 'modeGiftSoft', text: 'modeGift' },
   success: { bg: 'successSoft', text: 'success' },
   warning: { bg: 'warningSoft', text: 'warning' },

@@ -1,4 +1,4 @@
-export type ListingMode = 'exchange' | 'sale' | 'gift';
+export type ListingMode = 'exchange' | 'sale' | 'free';
 
 export type CurrencyCode = 'EGP';
 

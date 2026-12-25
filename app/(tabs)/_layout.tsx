@@ -1,9 +1,19 @@
+import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Tabs } from 'expo-router';
 
 import { useTheme } from '@/theme';
 
+const TAB_ICON_SIZE = 20;
+
 export default function TabsLayout() {
   const { colors, layout, typography } = useTheme();
+
+  const resolveIconColor = (color: unknown, focused: boolean): string =>
+    typeof color === 'string'
+      ? color
+      : focused
+        ? colors.primary
+        : colors.textMuted;
 
   return (
     <Tabs
@@ -16,7 +26,7 @@ export default function TabsLayout() {
           borderTopColor: colors.border,
           height: layout.tabBarHeight,
           paddingBottom: 8,
-          paddingTop: 8,
+          paddingTop: 6,
           direction: 'rtl',
         },
         tabBarLabelStyle: {
@@ -30,6 +40,13 @@ export default function TabsLayout() {
         options={{
           title: 'الرئيسية',
           tabBarAccessibilityLabel: 'الرئيسية',
+          tabBarIcon: ({ color, focused }) => (
+            <FontAwesome
+              name="home"
+              size={TAB_ICON_SIZE}
+              color={resolveIconColor(color, focused)}
+            />
+          ),
         }}
       />
       <Tabs.Screen
@@ -37,6 +54,13 @@ export default function TabsLayout() {
         options={{
           title: 'البحث',
           tabBarAccessibilityLabel: 'البحث',
+          tabBarIcon: ({ color, focused }) => (
+            <FontAwesome
+              name="search"
+              size={TAB_ICON_SIZE}
+              color={resolveIconColor(color, focused)}
+            />
+          ),
         }}
       />
       <Tabs.Screen
@@ -44,6 +68,13 @@ export default function TabsLayout() {
         options={{
           title: 'المفضلة',
           tabBarAccessibilityLabel: 'المفضلة',
+          tabBarIcon: ({ color, focused }) => (
+            <FontAwesome
+              name={focused ? 'heart' : 'heart-o'}
+              size={TAB_ICON_SIZE}
+              color={resolveIconColor(color, focused)}
+            />
+          ),
         }}
       />
       <Tabs.Screen
@@ -51,6 +82,13 @@ export default function TabsLayout() {
         options={{
           title: 'المحادثات',
           tabBarAccessibilityLabel: 'المحادثات',
+          tabBarIcon: ({ color, focused }) => (
+            <FontAwesome
+              name={focused ? 'comments' : 'comments-o'}
+              size={TAB_ICON_SIZE}
+              color={resolveIconColor(color, focused)}
+            />
+          ),
         }}
       />
       <Tabs.Screen
@@ -58,6 +96,13 @@ export default function TabsLayout() {
         options={{
           title: 'حسابي',
           tabBarAccessibilityLabel: 'حسابي',
+          tabBarIcon: ({ color, focused }) => (
+            <FontAwesome
+              name={focused ? 'user' : 'user-o'}
+              size={TAB_ICON_SIZE}
+              color={resolveIconColor(color, focused)}
+            />
+          ),
         }}
       />
     </Tabs>
