@@ -14,6 +14,7 @@ export { useHomeListings } from './hooks/useHomeListings';
 export {
   fetchLatestListings,
   fetchListingDetailsById,
+  fetchPublicUserListings,
   fetchRecommendedListings,
   startOrGetListingConversation,
   submitListingReport,

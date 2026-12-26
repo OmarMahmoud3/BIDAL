@@ -5,10 +5,15 @@ import type {
   TransactionType,
 } from '@/features/listings';
 import { supabase } from '@/services';
+import { clampPagination, isValidUuid } from '@/utils';
 
 import { SEARCH_PAGE_SIZE } from '../constants';
 import type { ListingSearchFilters, ListingSearchResult } from '../types';
-import { sanitizeSearchText, validatePriceRange } from '../utils/sanitize';
+import {
+  buildListingsSearchOrFilter,
+  sanitizeSearchText,
+  validatePriceRange,
+} from '../utils/sanitize';
 
 const LISTING_IMAGES_BUCKET = 'listing-images';
 
@@ -48,8 +53,17 @@ export async function searchListings(
     };
   }
 
-  const from = page * pageSize;
-  const to = from + pageSize - 1;
+  if (filters.categoryId && !isValidUuid(filters.categoryId)) {
+    return {
+      ok: false,
+      items: [],
+      totalCount: 0,
+      hasMore: false,
+      errorMessage: 'معرّف التصنيف المختار غير صالح.',
+    };
+  }
+
+  const { from, to } = clampPagination(page, pageSize, SEARCH_PAGE_SIZE);
 
   let query = supabase
     .from('listings')
@@ -59,13 +73,10 @@ export async function searchListings(
     )
     .eq('status', 'active');
 
-  // General search across product/book title, description, subject, and grade_level
-  const cleanQuery = sanitizeSearchText(filters.query);
-  if (cleanQuery.length > 0) {
-    const pattern = `%${cleanQuery}%`;
-    query = query.or(
-      `title.ilike.${pattern},description.ilike.${pattern},subject.ilike.${pattern},grade_level.ilike.${pattern}`
-    );
+  // General search across allowlisted listing columns via sanitized PostgREST .or() builder
+  const safeOrFilter = buildListingsSearchOrFilter(filters.query);
+  if (safeOrFilter) {
+    query = query.or(safeOrFilter);
   }
 
   if (filters.categoryId) {

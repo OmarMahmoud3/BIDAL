@@ -1,5 +1,6 @@
 import { triggerServerPushDispatch } from '@/features/notifications';
 import { supabase } from '@/services/supabase';
+import { isValidUuid } from '@/utils';
 import {
   RATING_LIMITS,
   type ConversationTransactionInfo,
@@ -68,6 +69,10 @@ function validateRatingInput(
 export async function fetchConversationTransactionState(
   conversationId: string
 ): Promise<RatingsActionResult<ConversationTransactionState>> {
+  if (!isValidUuid(conversationId)) {
+    return { ok: false, errorMessage: 'معرّف المحادثة غير صالح.' };
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -185,6 +190,10 @@ export async function fetchConversationTransactionState(
 export async function initiateConversationTransaction(
   conversationId: string
 ): Promise<RatingsActionResult<ConversationTransactionInfo>> {
+  if (!isValidUuid(conversationId)) {
+    return { ok: false, errorMessage: 'معرّف المحادثة غير صالح.' };
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -265,6 +274,10 @@ export async function initiateConversationTransaction(
 export async function confirmConversationTransaction(
   transactionId: string
 ): Promise<RatingsActionResult> {
+  if (!isValidUuid(transactionId)) {
+    return { ok: false, errorMessage: 'معرّف العملية غير صالح.' };
+  }
+
   const { error } = await supabase
     .from('transactions')
     .update({ status: 'completed' })
@@ -284,6 +297,10 @@ export async function confirmConversationTransaction(
 export async function cancelConversationTransaction(
   transactionId: string
 ): Promise<RatingsActionResult> {
+  if (!isValidUuid(transactionId)) {
+    return { ok: false, errorMessage: 'معرّف العملية غير صالح.' };
+  }
+
   const { error } = await supabase
     .from('transactions')
     .update({ status: 'cancelled' })
@@ -306,6 +323,14 @@ export async function submitSellerRating(input: {
   rating: number;
   comment?: string;
 }): Promise<RatingsActionResult> {
+  if (
+    !isValidUuid(input.transactionId) ||
+    !isValidUuid(input.listingId) ||
+    !isValidUuid(input.sellerId)
+  ) {
+    return { ok: false, errorMessage: 'بيانات العملية المرتبطة بالتقييم غير صالحة.' };
+  }
+
   const validationError = validateRatingInput(input.rating, input.comment);
   if (validationError) {
     return { ok: false, errorMessage: validationError };
@@ -348,6 +373,10 @@ export async function updateOwnSellerRating(
   ratingId: string,
   input: { rating: number; comment?: string }
 ): Promise<RatingsActionResult> {
+  if (!isValidUuid(ratingId)) {
+    return { ok: false, errorMessage: 'معرّف التقييم غير صالح.' };
+  }
+
   const validationError = validateRatingInput(input.rating, input.comment);
   if (validationError) {
     return { ok: false, errorMessage: validationError };
@@ -393,6 +422,10 @@ export async function updateOwnSellerRating(
 export async function fetchSellerRatingSummary(
   sellerId: string
 ): Promise<RatingsActionResult<SellerRatingSummary>> {
+  if (!isValidUuid(sellerId)) {
+    return { ok: false, errorMessage: 'معرّف البائع غير صالح.' };
+  }
+
   const { data, error } = await supabase
     .from('seller_rating_summaries')
     .select('seller_id, average_rating, ratings_count')
@@ -419,6 +452,10 @@ export async function fetchSellerRatingSummary(
 export async function fetchSellerRatingsList(
   sellerId: string
 ): Promise<RatingsActionResult<{ summary: SellerRatingSummary; items: SellerRatingItem[] }>> {
+  if (!isValidUuid(sellerId)) {
+    return { ok: false, errorMessage: 'معرّف البائع غير صالح.' };
+  }
+
   const [summaryRes, ratingsRes] = await Promise.all([
     fetchSellerRatingSummary(sellerId),
     supabase

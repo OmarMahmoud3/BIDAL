@@ -1,5 +1,6 @@
 import { triggerServerPushDispatch } from '@/features/notifications';
 import { supabase } from '@/services';
+import { isValidUuid } from '@/utils';
 
 import { LISTING_IMAGE_LIMITS } from '../constants';
 import type {
@@ -44,6 +45,10 @@ export async function fetchOwnListingForEdit(listingId: string): Promise<{
   notFound?: boolean;
   errorMessage?: string;
 }> {
+  if (!isValidUuid(listingId)) {
+    return { ok: false, notFound: true, errorMessage: 'رابط الإعلان غير صالح.' };
+  }
+
   const userId = await getVerifiedUserId();
   if (!userId) {
     return { ok: false, errorMessage: 'يرجى تسجيل الدخول لتعديل الإعلان.' };
@@ -113,6 +118,10 @@ export async function updateOwnListingWithImages(
   nextImages: SelectedListingImage[],
   originalImages: SelectedListingImage[]
 ): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!isValidUuid(listingId)) {
+    return { ok: false, errorMessage: 'معرّف الإعلان غير صالح.' };
+  }
+
   const formErrors = validateCreateListingForm(input, nextImages);
   if (Object.keys(formErrors).length > 0) {
     return {
@@ -316,6 +325,10 @@ export async function updateOwnListingStatus(
   listingId: string,
   nextStatus: 'active' | 'paused' | 'sold'
 ): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!isValidUuid(listingId)) {
+    return { ok: false, errorMessage: 'معرّف الإعلان غير صالح.' };
+  }
+
   const userId = await getVerifiedUserId();
   if (!userId) {
     return { ok: false, errorMessage: 'يرجى تسجيل الدخول أولًا.' };
@@ -357,6 +370,10 @@ export async function updateOwnListingStatus(
 export async function deleteOwnListing(
   listingId: string
 ): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!isValidUuid(listingId)) {
+    return { ok: false, errorMessage: 'معرّف الإعلان غير صالح.' };
+  }
+
   const userId = await getVerifiedUserId();
   if (!userId) {
     return { ok: false, errorMessage: 'يرجى تسجيل الدخول أولًا.' };

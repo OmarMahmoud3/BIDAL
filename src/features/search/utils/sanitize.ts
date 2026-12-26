@@ -2,16 +2,57 @@ import { MAX_SEARCH_QUERY_LENGTH } from '../constants';
 import type { ListingSearchFilters } from '../types';
 
 /**
- * Sanitizes user search text before passing into PostgREST ilike / or() filters:
- * - Strips PostgREST filter delimiters and wildcard characters (, ( ) % _ * \ " ' ;)
- * - Collapses whitespace and caps length to prevent malformed or abusive queries.
+ * Explicit allowlist of public listing text columns searchable via PostgREST `.or()`.
+ */
+export const LISTING_SEARCH_COLUMNS = [
+  'title',
+  'description',
+  'subject',
+  'grade_level',
+] as const;
+
+const CONTROL_CHARS_REGEX = /[\u0000-\u001F\u007F-\u009F]/g;
+const POSTGREST_UNSAFE_CHARS_REGEX = /[,():.%_*\\"'`;]/g;
+const POSTGREST_STRUCTURAL_CHECK = /[\u0000-\u001F\u007F-\u009F,():.%_*\\"'`;]/;
+
+/**
+ * Sanitizes user search text before passing into PostgREST `.ilike()` or `.or()` filters:
+ * - Strips invisible ASCII/C1 control characters (\x00-\x1F, \x7F-\x9F)
+ * - Strips PostgREST filter delimiters, operators, quotes, and LIKE wildcards (, ( ) : . % _ * \ " ' ` ;)
+ * - Preserves natural Arabic letters/diacritics, English letters, Arabic/Latin digits, hyphens (-), plus (+), and spaces
+ * - Collapses whitespace and caps length to MAX_SEARCH_QUERY_LENGTH.
  */
 export function sanitizeSearchText(raw: string): string {
+  if (typeof raw !== 'string') return '';
   return raw
-    .replace(/[,()%_*\\"'`;]/g, ' ')
+    .replace(CONTROL_CHARS_REGEX, ' ')
+    .replace(POSTGREST_UNSAFE_CHARS_REGEX, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, MAX_SEARCH_QUERY_LENGTH);
+}
+
+/**
+ * Safely constructs a PostgREST `.or()` filter expression across the explicit
+ * `LISTING_SEARCH_COLUMNS` allowlist.
+ * Defense-in-depth: runs `sanitizeSearchText`, asserts the structural-delimiter invariant,
+ * and emits exactly one `col.ilike.%value%` clause per allowlisted column.
+ */
+export function buildListingsSearchOrFilter(rawQuery: string): string | null {
+  const clean = sanitizeSearchText(rawQuery);
+  if (clean.length === 0) {
+    return null;
+  }
+
+  // Secondary invariant check: guarantee no PostgREST syntax character survived
+  if (POSTGREST_STRUCTURAL_CHECK.test(clean)) {
+    return null;
+  }
+
+  const pattern = `%${clean}%`;
+  return LISTING_SEARCH_COLUMNS.map(
+    (column) => `${column}.ilike.${pattern}`
+  ).join(',');
 }
 
 export function parseNonNegativePrice(raw: string): number | null {

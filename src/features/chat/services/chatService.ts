@@ -1,5 +1,6 @@
 import { triggerServerPushDispatch } from '@/features/notifications';
 import { supabase } from '@/services';
+import { isValidUuid } from '@/utils';
 
 import { CHAT_LIMITS } from '../constants';
 import type {
@@ -8,9 +9,6 @@ import type {
   ConversationListItem,
 } from '../types';
 import { validateMessageBody } from '../utils/chatHelpers';
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function getVerifiedUserId(): Promise<string | null> {
   const { data, error } = await supabase.auth.getUser();
@@ -112,7 +110,7 @@ export async function fetchConversationHeader(conversationId: string): Promise<{
   notFound?: boolean;
   errorMessage?: string;
 }> {
-  if (!UUID_REGEX.test(conversationId)) {
+  if (!isValidUuid(conversationId)) {
     return { ok: false, notFound: true, errorMessage: 'رابط المحادثة غير صالح.' };
   }
 

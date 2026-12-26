@@ -15,7 +15,9 @@ export type {
   SearchSortOption,
 } from './types';
 export {
+  buildListingsSearchOrFilter,
   countActiveFilters,
+  LISTING_SEARCH_COLUMNS,
   parseNonNegativePrice,
   sanitizeSearchText,
   validatePriceRange,

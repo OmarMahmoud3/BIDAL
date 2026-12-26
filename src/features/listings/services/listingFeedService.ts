@@ -1,4 +1,5 @@
 import { supabase } from '@/services';
+import { clampLimit, clampPagination, isValidUuid } from '@/utils';
 
 import type {
   ItemCondition,
@@ -11,8 +12,6 @@ import type {
 } from '../types';
 
 const LISTING_IMAGES_BUCKET = 'listing-images';
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function getPublicListingImageUrl(storagePath: string): string {
   const { data } = supabase.storage
@@ -83,8 +82,21 @@ export async function fetchLatestListings(options: {
   categoryId?: string | null;
 }): Promise<PaginatedListingsResult> {
   const { page, pageSize = 10, categoryId = null } = options;
-  const from = page * pageSize;
-  const to = from + pageSize; // fetch +1 row to detect hasMore accurately
+
+  if (categoryId && !isValidUuid(categoryId)) {
+    return {
+      ok: false,
+      items: [],
+      hasMore: false,
+      errorMessage: 'معرّف التصنيف غير صالح.',
+    };
+  }
+
+  const {
+    pageSize: safePageSize,
+    from,
+    toLookahead,
+  } = clampPagination(page, pageSize, 10);
 
   let query = supabase
     .from('listings')
@@ -93,7 +105,7 @@ export async function fetchLatestListings(options: {
     )
     .eq('status', 'active')
     .order('created_at', { ascending: false })
-    .range(from, to);
+    .range(from, toLookahead);
 
   if (categoryId) {
     query = query.eq('category_id', categoryId);
@@ -111,13 +123,54 @@ export async function fetchLatestListings(options: {
   }
 
   const rows = data ?? [];
-  const hasMore = rows.length > pageSize;
-  const sliced = hasMore ? rows.slice(0, pageSize) : rows;
+  const hasMore = rows.length > safePageSize;
+  const sliced = hasMore ? rows.slice(0, safePageSize) : rows;
 
   return {
     ok: true,
     items: sliced.map(mapRawToCardItem),
     hasMore,
+  };
+}
+
+/**
+ * Fetches active public listings published by a specific member (RLS enforced).
+ */
+export async function fetchPublicUserListings(
+  ownerId: string,
+  limit = 20
+): Promise<{ ok: boolean; items: ListingCardItem[]; errorMessage?: string }> {
+  if (!isValidUuid(ownerId)) {
+    return {
+      ok: false,
+      items: [],
+      errorMessage: 'معرّف المستخدم غير صالح.',
+    };
+  }
+
+  const safeLimit = clampLimit(limit, 20, 50);
+
+  const { data, error } = await supabase
+    .from('listings')
+    .select(
+      'id, owner_id, title, price_egp, listing_mode, item_condition, status, governorate, city, category_id, created_at, categories(id, name_ar), listing_images(storage_path, position)'
+    )
+    .eq('owner_id', ownerId)
+    .eq('status', 'active')
+    .order('created_at', { ascending: false })
+    .limit(safeLimit);
+
+  if (error) {
+    return {
+      ok: false,
+      items: [],
+      errorMessage: 'تعذر تحميل إعلانات المستخدم حاليًا.',
+    };
+  }
+
+  return {
+    ok: true,
+    items: (data ?? []).map(mapRawToCardItem),
   };
 }
 
@@ -130,6 +183,7 @@ export async function fetchRecommendedListings(options: {
   limit?: number;
 }): Promise<{ ok: boolean; items: ListingCardItem[] }> {
   const { governorate = null, limit = 6 } = options;
+  const safeLimit = clampLimit(limit, 6, 50);
 
   let query = supabase
     .from('listings')
@@ -138,7 +192,7 @@ export async function fetchRecommendedListings(options: {
     )
     .eq('status', 'active')
     .order('created_at', { ascending: false })
-    .limit(limit);
+    .limit(safeLimit);
 
   if (governorate && governorate.trim().length > 0) {
     query = query.eq('governorate', governorate.trim());
@@ -162,7 +216,7 @@ export async function fetchRecommendedListings(options: {
       .eq('status', 'active')
       .in('listing_mode', ['exchange', 'free'])
       .order('created_at', { ascending: false })
-      .limit(limit);
+      .limit(safeLimit);
 
     if (!fallback.error && fallback.data) {
       return { ok: true, items: fallback.data.map(mapRawToCardItem) };
@@ -183,7 +237,7 @@ export async function fetchListingDetailsById(listingId: string): Promise<{
   notFound?: boolean;
   errorMessage?: string;
 }> {
-  if (!UUID_REGEX.test(listingId)) {
+  if (!isValidUuid(listingId)) {
     return {
       ok: false,
       notFound: true,
@@ -319,6 +373,13 @@ export async function startOrGetListingConversation(
   listingId: string,
   sellerId: string
 ): Promise<{ ok: boolean; conversationId?: string; errorMessage?: string }> {
+  if (!isValidUuid(listingId) || !isValidUuid(sellerId)) {
+    return {
+      ok: false,
+      errorMessage: 'معرّف الإعلان أو البائع غير صالح.',
+    };
+  }
+
   const { data: authData, error: authErr } = await supabase.auth.getUser();
   const buyerId = authData.user?.id;
   if (authErr || !buyerId) {
@@ -373,6 +434,10 @@ export async function submitListingReport(
   reason: ReportReason,
   details?: string
 ): Promise<{ ok: boolean; errorMessage?: string }> {
+  if (!isValidUuid(listingId)) {
+    return { ok: false, errorMessage: 'معرّف الإعلان غير صالح.' };
+  }
+
   const { data: authData, error: authErr } = await supabase.auth.getUser();
   const reporterId = authData.user?.id;
   if (authErr || !reporterId) {

@@ -12,6 +12,7 @@ import { Platform } from 'react-native';
 
 import { ROUTES } from '@/constants';
 import { supabase } from '@/services/supabase';
+import { isValidUuid } from '@/utils';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   type NotificationItem,
@@ -26,9 +27,6 @@ export interface NotificationsActionResult<T = void> {
   data?: T;
   errorMessage?: string;
 }
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 let handlerConfigured = false;
 let lastRegisteredToken: string | null = null;
@@ -308,7 +306,7 @@ export async function fetchMyNotifications(): Promise<
 export async function markNotificationRead(
   notificationId: string
 ): Promise<void> {
-  if (!UUID_REGEX.test(notificationId)) return;
+  if (!isValidUuid(notificationId)) return;
   try {
     await supabase
       .from('notifications')
@@ -328,7 +326,7 @@ export function triggerServerPushDispatch(
   event: PushDispatchEvent,
   entityId: string
 ): void {
-  if (!UUID_REGEX.test(entityId)) return;
+  if (!isValidUuid(entityId)) return;
   void supabase.functions
     .invoke('send-push-notification', {
       body: { event, entityId },
@@ -344,17 +342,14 @@ export function resolveNotificationNavigationTarget(
   if (!rawData || typeof rawData !== 'object') return null;
   const data = rawData as NotificationPayloadData;
 
-  if (
-    typeof data.conversationId === 'string' &&
-    UUID_REGEX.test(data.conversationId)
-  ) {
+  if (isValidUuid(data.conversationId)) {
     return {
       pathname: ROUTES.chatRoom,
       params: { id: data.conversationId },
     };
   }
 
-  if (typeof data.listingId === 'string' && UUID_REGEX.test(data.listingId)) {
+  if (isValidUuid(data.listingId)) {
     return {
       pathname: ROUTES.listingDetail,
       params: { id: data.listingId },
