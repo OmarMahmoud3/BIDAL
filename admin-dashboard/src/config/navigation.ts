@@ -1,0 +1,68 @@
+import type { NavItem } from "@/types";
+
+export const DASHBOARD_NAV_ITEMS: NavItem[] = [
+  {
+    key: "overview",
+    labelAr: "نظرة عامة",
+    labelEn: "Overview",
+    href: "/",
+    icon: "layout-dashboard",
+    ready: true,
+  },
+  {
+    key: "users",
+    labelAr: "المستخدمون",
+    labelEn: "Users",
+    href: "/users",
+    icon: "users",
+    ready: false,
+  },
+  {
+    key: "listings",
+    labelAr: "الإعلانات",
+    labelEn: "Listings",
+    href: "/listings",
+    icon: "book-open",
+    ready: false,
+  },
+  {
+    key: "reports",
+    labelAr: "البلاغات",
+    labelEn: "Reports",
+    href: "/reports",
+    icon: "flag",
+    ready: false,
+  },
+  {
+    key: "transactions",
+    labelAr: "المعاملات",
+    labelEn: "Transactions",
+    href: "/transactions",
+    icon: "arrow-left-right",
+    ready: false,
+  },
+  {
+    key: "notifications",
+    labelAr: "الإشعارات",
+    labelEn: "Notifications",
+    href: "/notifications",
+    icon: "bell",
+    ready: false,
+  },
+  {
+    key: "analytics",
+    labelAr: "التحليلات",
+    labelEn: "Analytics",
+    href: "/analytics",
+    icon: "bar-chart-3",
+    ready: false,
+  },
+  {
+    key: "settings",
+    labelAr: "الإعدادات",
+    labelEn: "Settings",
+    href: "/settings",
+    icon: "settings",
+    ready: false,
+  },
+];
