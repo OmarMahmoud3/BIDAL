@@ -1,53 +1,55 @@
 "use client";
 
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ShieldCheck, UserCircle2 } from "lucide-react";
-import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ADMIN_ROLE_LABELS, LogoutButton, type AdminContext } from "@/features/auth";
 
-export function UserProfileMenu() {
+interface UserProfileMenuProps {
+  admin: AdminContext;
+}
+
+export function UserProfileMenu({ admin }: UserProfileMenuProps) {
   return (
-    <DropdownMenu.Root dir="rtl">
-      <DropdownMenu.Trigger asChild>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="gap-2 px-2.5"
+          className="max-w-52 gap-2 px-2.5"
           aria-label="قائمة حساب المشرف"
         >
-          <UserCircle2 className="h-4 w-4 text-primary" />
-          <span className="hidden sm:inline">حساب الإدارة</span>
+          <UserCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="hidden truncate sm:inline" dir="ltr">
+            {admin.email || "حساب مشرف"}
+          </span>
         </Button>
-      </DropdownMenu.Trigger>
+      </DropdownMenuTrigger>
 
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={8}
-          className="z-50 min-w-56 rounded-xl border border-border bg-surface p-2 text-sm shadow-md"
-        >
-          <div className="space-y-0.5 px-2.5 py-2">
-            <p className="font-semibold text-foreground">وضع التهيئة (Task 0)</p>
-            <p className="text-xs text-muted-foreground">
-              مصادقة المشرفين ستُفعّل عبر Supabase في المهمة الأمنية القادمة.
-            </p>
+      <DropdownMenuContent className="min-w-64 p-2">
+        <div className="space-y-1 px-2.5 py-2">
+          <p className="truncate font-semibold text-foreground" dir="ltr">
+            {admin.email || "حساب مشرف"}
+          </p>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              {ADMIN_ROLE_LABELS[admin.role]} • {admin.permissions.length} صلاحية
+            </span>
           </div>
+        </div>
 
-          <DropdownMenu.Separator className="my-1.5 h-px bg-border" />
+        <DropdownMenuSeparator />
 
-          <DropdownMenu.Item asChild>
-            <Link
-              href="/login"
-              className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-foreground outline-none transition-colors hover:bg-surface-subtle"
-            >
-              <ShieldCheck className="h-4 w-4 text-primary" />
-              <span>مسار تسجيل دخول الإدارة</span>
-            </Link>
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+        <LogoutButton />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

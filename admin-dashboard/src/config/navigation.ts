@@ -15,7 +15,7 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     labelEn: "Users",
     href: "/users",
     icon: "users",
-    ready: false,
+    ready: true,
   },
   {
     key: "listings",
@@ -23,7 +23,7 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     labelEn: "Listings",
     href: "/listings",
     icon: "book-open",
-    ready: false,
+    ready: true,
   },
   {
     key: "reports",
@@ -31,7 +31,7 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     labelEn: "Reports",
     href: "/reports",
     icon: "flag",
-    ready: false,
+    ready: true,
   },
   {
     key: "transactions",
@@ -39,7 +39,7 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     labelEn: "Transactions",
     href: "/transactions",
     icon: "arrow-left-right",
-    ready: false,
+    ready: true,
   },
   {
     key: "notifications",
@@ -47,7 +47,7 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     labelEn: "Notifications",
     href: "/notifications",
     icon: "bell",
-    ready: false,
+    ready: true,
   },
   {
     key: "analytics",
@@ -55,7 +55,7 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     labelEn: "Analytics",
     href: "/analytics",
     icon: "bar-chart-3",
-    ready: false,
+    ready: true,
   },
   {
     key: "settings",
@@ -63,6 +63,6 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     labelEn: "Settings",
     href: "/settings",
     icon: "settings",
-    ready: false,
+    ready: true,
   },
 ];
