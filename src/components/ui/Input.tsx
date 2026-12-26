@@ -7,7 +7,9 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { createSubtleFadeIn } from '@/shared/animations';
 import { useTheme } from '@/theme';
 
 import { AppText } from './AppText';
@@ -79,14 +81,16 @@ export function Input({
       />
 
       {error ? (
-        <AppText
-          variant="caption"
-          color="error"
-          style={{ marginTop: spacing.xs }}
-          accessibilityRole="alert"
-        >
-          {error}
-        </AppText>
+        <Animated.View entering={createSubtleFadeIn()}>
+          <AppText
+            variant="caption"
+            color="error"
+            style={{ marginTop: spacing.xs }}
+            accessibilityRole="alert"
+          >
+            {error}
+          </AppText>
+        </Animated.View>
       ) : helperText ? (
         <AppText
           variant="caption"

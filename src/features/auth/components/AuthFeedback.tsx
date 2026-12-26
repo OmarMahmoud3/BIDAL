@@ -1,7 +1,9 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { AppText } from '@/components';
+import { createSubtleFadeIn } from '@/shared/animations';
 import { useTheme, type ColorToken } from '@/theme';
 
 export type AuthFeedbackTone = 'error' | 'success' | 'info' | 'warning';
@@ -26,7 +28,8 @@ export function AuthFeedback({ tone, message }: AuthFeedbackProps) {
   const palette = toneColors[tone];
 
   return (
-    <View
+    <Animated.View
+      entering={createSubtleFadeIn()}
       accessibilityRole={tone === 'error' ? 'alert' : 'text'}
       style={[
         styles.container,
@@ -41,7 +44,7 @@ export function AuthFeedback({ tone, message }: AuthFeedbackProps) {
       <AppText variant="bodySmall" color={palette.text}>
         {message}
       </AppText>
-    </View>
+    </Animated.View>
   );
 }
 

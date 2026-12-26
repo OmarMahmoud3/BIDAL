@@ -7,7 +7,9 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { usePressScale } from '@/shared/animations';
 import { useTheme } from '@/theme';
 
 import { AppText } from './AppText';
@@ -33,10 +35,17 @@ export function Button({
   fullWidth = false,
   style,
   accessibilityLabel,
+  onPressIn,
+  onPressOut,
   ...rest
 }: ButtonProps) {
   const { colors, layout, radii, spacing } = useTheme();
   const isDisabled = disabled || loading;
+  const {
+    animatedStyle,
+    onPressIn: handleScalePressIn,
+    onPressOut: handleScalePressOut,
+  } = usePressScale({ disabled: isDisabled });
 
   const variantStyles: Record<ButtonVariant, { container: ViewStyle; textColor: 'textInverse' | 'primary' | 'textPrimary' | 'error' }> = {
     primary: {
@@ -82,38 +91,48 @@ export function Button({
   const selectedVariant = variantStyles[variant];
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
-      disabled={isDisabled}
-      style={({ pressed }) => [
-        styles.base,
-        { borderRadius: radii.md },
-        sizeStyles[size],
-        selectedVariant.container,
-        fullWidth && styles.fullWidth,
-        pressed && !isDisabled && styles.pressed,
-        isDisabled && styles.disabled,
-        style,
-      ]}
-      {...rest}
-    >
-      {loading ? (
-        <ActivityIndicator
-          size="small"
-          color={colors[selectedVariant.textColor]}
-        />
-      ) : (
-        <AppText
-          variant="label"
-          color={selectedVariant.textColor}
-          align="center"
-        >
-          {label}
-        </AppText>
-      )}
-    </Pressable>
+    <Animated.View style={[fullWidth && styles.fullWidth, animatedStyle]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        disabled={isDisabled}
+        onPressIn={(e) => {
+          handleScalePressIn();
+          onPressIn?.(e);
+        }}
+        onPressOut={(e) => {
+          handleScalePressOut();
+          onPressOut?.(e);
+        }}
+        style={({ pressed }) => [
+          styles.base,
+          { borderRadius: radii.md },
+          sizeStyles[size],
+          selectedVariant.container,
+          fullWidth && styles.fullWidth,
+          pressed && !isDisabled && styles.pressed,
+          isDisabled && styles.disabled,
+          style,
+        ]}
+        {...rest}
+      >
+        {loading ? (
+          <ActivityIndicator
+            size="small"
+            color={colors[selectedVariant.textColor]}
+          />
+        ) : (
+          <AppText
+            variant="label"
+            color={selectedVariant.textColor}
+            align="center"
+          >
+            {label}
+          </AppText>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 

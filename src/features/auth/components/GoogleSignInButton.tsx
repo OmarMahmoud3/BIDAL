@@ -1,14 +1,17 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
-  Text,
-  View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { AppText } from '@/components';
+import { usePressScale } from '@/shared/animations';
 import { useTheme } from '@/theme';
+
+const GOOGLE_LOGO = require('../../../../assets/google-logo.png');
 
 export interface GoogleSignInButtonProps {
   onPress: () => void;
@@ -28,52 +31,55 @@ export function GoogleSignInButton({
 }: GoogleSignInButtonProps) {
   const { radii, spacing } = useTheme();
   const isDisabled = disabled || loading;
+  const { animatedStyle, onPressIn, onPressOut } = usePressScale({
+    disabled: isDisabled,
+  });
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="المتابعة باستخدام Google"
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
-      disabled={isDisabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        {
-          borderRadius: radii.md,
-          paddingHorizontal: spacing.lg,
-          gap: spacing.md,
-        },
-        pressed && !isDisabled && styles.pressed,
-        isDisabled && styles.disabled,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator size="small" color="#4285F4" />
-      ) : (
-        <>
-          <View style={styles.logoBadge} accessibilityElementsHidden>
-            <View style={[styles.dot, { backgroundColor: '#4285F4', top: 0, left: 0 }]} />
-            <View style={[styles.dot, { backgroundColor: '#EA4335', top: 0, right: 0 }]} />
-            <View style={[styles.dot, { backgroundColor: '#FBBC05', bottom: 0, left: 0 }]} />
-            <View style={[styles.dot, { backgroundColor: '#34A853', bottom: 0, right: 0 }]} />
-            <View style={styles.logoInner}>
-              <Text style={styles.logoGlyph}>G</Text>
-            </View>
-          </View>
-          <AppText
-            variant="label"
-            align="center"
-            style={styles.label}
-          >
-            المتابعة باستخدام Google
-          </AppText>
-        </>
-      )}
-    </Pressable>
+    <Animated.View style={[styles.wrapper, animatedStyle]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="المتابعة باستخدام Google"
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        disabled={isDisabled}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.button,
+          {
+            borderRadius: radii.md,
+            paddingHorizontal: spacing.lg,
+            gap: spacing.md,
+          },
+          pressed && !isDisabled && styles.pressed,
+          isDisabled && styles.disabled,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator size="small" color="#4285F4" />
+        ) : (
+          <>
+            <AppText variant="label" align="center" style={styles.label}>
+              المتابعة باستخدام Google
+            </AppText>
+            <Image
+              source={GOOGLE_LOGO}
+              style={styles.logoImage}
+              resizeMode="contain"
+              accessibilityElementsHidden
+            />
+          </>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrapper: {
+    width: '100%',
+  },
   button: {
     minHeight: 48,
     width: '100%',
@@ -91,33 +97,9 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.55,
   },
-  logoBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  dot: {
-    position: 'absolute',
-    width: 11,
-    height: 11,
-  },
-  logoInner: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoGlyph: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#4285F4',
-    lineHeight: 15,
+  logoImage: {
+    width: 20,
+    height: 20,
   },
   label: {
     color: '#1F1F1F',

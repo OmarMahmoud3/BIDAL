@@ -1,6 +1,12 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import {
+  MOTION_DURATIONS,
+  MOTION_VALUES,
+  useOnceEntrance,
+} from '@/shared/animations';
 import { useTheme } from '@/theme';
 
 import { AppText } from './AppText';
@@ -25,9 +31,13 @@ export function EmptyState({
   onActionPress,
 }: EmptyStateProps) {
   const { colors, radii, spacing } = useTheme();
+  const entranceStyle = useOnceEntrance({
+    duration: MOTION_DURATIONS.screenEntrance,
+    translateY: MOTION_VALUES.screenTranslateY,
+  });
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.container,
         {
@@ -37,6 +47,7 @@ export function EmptyState({
           padding: spacing.xxl,
           gap: spacing.sm,
         },
+        entranceStyle,
       ]}
     >
       {badgeLabel ? (
@@ -65,7 +76,7 @@ export function EmptyState({
           />
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
