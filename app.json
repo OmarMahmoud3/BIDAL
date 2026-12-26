@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "BIDAL",
+    "name": "بِدَال",
     "slug": "bidal",
     "scheme": "bidal",
     "version": "1.0.0",
@@ -13,8 +13,9 @@
     },
     "android": {
       "package": "com.bidal.app",
+      "icon": "./assets/icon.png",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0A6565",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -26,6 +27,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "@react-native-google-signin/google-signin",
       "expo-router",
       "expo-web-browser",
       [
@@ -35,7 +37,23 @@
         }
       ],
       "expo-font",
-      "expo-notifications"
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#0A6565"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0A6565",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ],
+      "@react-native-google-signin/google-signin"
     ],
     "extra": {
       "supportsRTL": true,
