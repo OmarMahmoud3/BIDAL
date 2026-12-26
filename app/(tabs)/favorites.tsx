@@ -1,7 +1,9 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -9,14 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  AppText,
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ScreenHeader,
-} from '@/components';
+import { AppText, Badge, Button, Card, EmptyState } from '@/components';
 import { ROUTES } from '@/constants';
 import { AuthFeedback } from '@/features/auth';
 import {
@@ -28,13 +23,23 @@ import { ProductCard } from '@/features/listings';
 import { useResponsive } from '@/hooks';
 import { useTheme } from '@/theme';
 
+type FavoriteModeFilter = 'all' | 'exchange' | 'sale' | 'free';
+
+const FILTER_OPTIONS: { key: FavoriteModeFilter; label: string }[] = [
+  { key: 'all', label: 'الكل' },
+  { key: 'exchange', label: 'للتبادل' },
+  { key: 'sale', label: 'للبيع' },
+  { key: 'free', label: 'إهداء مجاني' },
+];
+
 export default function FavoritesScreen() {
   const router = useRouter();
-  const { colors, spacing } = useTheme();
+  const { colors, radii, shadows, spacing } = useTheme();
   const { horizontalPadding, contentMaxWidth } = useResponsive();
   const { toggleFavorite, refreshFavorites } = useFavorites();
 
   const [entries, setEntries] = useState<FavoriteListingEntry[]>([]);
+  const [modeFilter, setModeFilter] = useState<FavoriteModeFilter>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -92,6 +97,13 @@ export default function FavoritesScreen() {
     });
   };
 
+  const filteredEntries = useMemo(() => {
+    if (modeFilter === 'all') return entries;
+    return entries.filter(
+      (e) => e.isAvailable && e.listing?.transactionType === modeFilter
+    );
+  }, [entries, modeFilter]);
+
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
@@ -103,8 +115,8 @@ export default function FavoritesScreen() {
           styles.content,
           {
             paddingHorizontal: horizontalPadding,
-            paddingTop: spacing.lg,
-            paddingBottom: spacing.xxl,
+            paddingTop: spacing.md,
+            paddingBottom: spacing.xxxl,
             maxWidth: contentMaxWidth,
             gap: spacing.md,
           },
@@ -118,15 +130,70 @@ export default function FavoritesScreen() {
           />
         }
       >
-        <ScreenHeader
-          title="المفضلة"
-          subtitle="الإعلانات التي حفظتها للرجوع إليها لاحقًا"
-          trailing={
-            entries.length > 0 ? (
-              <Badge label={`${entries.length}`} tone="primary" />
-            ) : null
-          }
-        />
+        {/* Stitch _9 Header: Back Circle + Title + Count Pill */}
+        <View style={styles.headerRow}>
+          <View style={[styles.headerTitleCluster, { gap: spacing.sm }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="رجوع"
+              onPress={() => router.back()}
+              style={[
+                styles.backCircle,
+                shadows.sm,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <MaterialIcons
+                name="arrow-forward"
+                size={20}
+                color={colors.textPrimary}
+              />
+            </Pressable>
+            <AppText variant="h2" color="textPrimary">
+              المفضلة
+            </AppText>
+          </View>
+
+          <Badge
+            label={`${entries.length} ${entries.length === 1 ? 'عنصر' : 'عناصر'}`}
+            tone="primary"
+          />
+        </View>
+
+        {/* Stitch _9 Mode Filter Pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipsScroll}
+          contentContainerStyle={[styles.chipsRow, { gap: spacing.sm }]}
+        >
+          {FILTER_OPTIONS.map((opt) => {
+            const active = modeFilter === opt.key;
+            return (
+              <Pressable
+                key={opt.key}
+                accessibilityRole="button"
+                onPress={() => setModeFilter(opt.key)}
+                style={[
+                  styles.chipPill,
+                  {
+                    backgroundColor: active ? colors.primary : colors.surface,
+                    borderColor: active ? colors.primary : colors.border,
+                    borderRadius: radii.full,
+                  },
+                ]}
+              >
+                <AppText
+                  variant="bodySmall"
+                  color={active ? 'textInverse' : 'textSecondary'}
+                  style={styles.chipText}
+                >
+                  {opt.label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {actionError ? <AuthFeedback tone="error" message={actionError} /> : null}
 
@@ -152,51 +219,53 @@ export default function FavoritesScreen() {
               />
             </View>
           </Card>
-        ) : entries.length === 0 ? (
+        ) : filteredEntries.length === 0 ? (
           <EmptyState
             badgeLabel="المفضلة"
-            title="قائمة المفضلة فارغة"
+            title={
+              entries.length === 0
+                ? 'قائمة المفضلة فارغة'
+                : 'لا توجد عناصر في هذا التصنيف'
+            }
             description="احفظ الكتب والأدوات الدراسية التي تهمك للوصول إليها بسرعة في أي وقت."
-            actionLabel="استكشاف الإعلانات"
-            onActionPress={() => router.replace(ROUTES.home)}
+            actionLabel={entries.length === 0 ? 'استكشاف الإعلانات' : 'عرض الكل'}
+            onActionPress={() =>
+              entries.length === 0
+                ? router.replace(ROUTES.home)
+                : setModeFilter('all')
+            }
           />
         ) : (
-          <View style={{ gap: spacing.md }}>
-            {errorMessage ? (
-              <AuthFeedback tone="error" message={errorMessage} />
-            ) : null}
-
-            {entries.map((entry) =>
+          <View style={[styles.gridContainer, { gap: spacing.md }]}>
+            {filteredEntries.map((entry) =>
               entry.isAvailable && entry.listing ? (
-                <View key={entry.listingId} style={{ gap: spacing.xs }}>
+                <View key={entry.listingId} style={styles.gridItem}>
                   <ProductCard
                     listing={entry.listing}
                     onPress={handleOpenListing}
-                  />
-                  <Button
-                    label="إزالة من المفضلة"
-                    variant="outline"
-                    size="sm"
-                    fullWidth
-                    onPress={() => void handleRemoveEntry(entry.listingId)}
+                    grid
+                    isFavorited
+                    onToggleFavorite={(id) => void handleRemoveEntry(id)}
                   />
                 </View>
               ) : (
-                <Card key={entry.listingId} padding="md">
-                  <View style={{ gap: spacing.sm }}>
-                    <Badge label="غير متاح" tone="neutral" />
-                    <AppText variant="bodySmall" color="textSecondary">
-                      هذا الإعلان لم يعد متاحًا أو تم حذفه من قِبل صاحبه.
-                    </AppText>
-                    <Button
-                      label="إزالة من المفضلة"
-                      variant="outline"
-                      size="sm"
-                      fullWidth
-                      onPress={() => void handleRemoveEntry(entry.listingId)}
-                    />
-                  </View>
-                </Card>
+                <View key={entry.listingId} style={styles.fullRowItem}>
+                  <Card padding="md">
+                    <View style={{ gap: spacing.sm }}>
+                      <Badge label="غير متاح" tone="neutral" />
+                      <AppText variant="bodySmall" color="textSecondary">
+                        هذا الإعلان لم يعد متاحًا أو تم حذفه من قِبل صاحبه.
+                      </AppText>
+                      <Button
+                        label="إزالة من المفضلة"
+                        variant="outline"
+                        size="sm"
+                        fullWidth
+                        onPress={() => void handleRemoveEntry(entry.listingId)}
+                      />
+                    </View>
+                  </Card>
+                </View>
               )
             )}
           </View>
@@ -218,6 +287,54 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
     flexGrow: 1,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    direction: 'rtl',
+  },
+  headerTitleCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    direction: 'rtl',
+  },
+  backCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipsScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    direction: 'rtl',
+  },
+  chipPill: {
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  chipText: {
+    fontWeight: '600',
+  },
+  gridContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    direction: 'rtl',
+  },
+  gridItem: {
+    width: '48%',
+  },
+  fullRowItem: {
+    width: '100%',
   },
   centerBox: {
     alignItems: 'center',

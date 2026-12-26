@@ -1,16 +1,14 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
-  Badge,
   Button,
   Card,
   Divider,
   Input,
   ScreenContainer,
-  ScreenHeader,
 } from '@/components';
 import { APP_CONFIG, ROUTES } from '@/constants';
 import {
@@ -25,9 +23,11 @@ import {
 } from '@/features/auth';
 import { useTheme } from '@/theme';
 
+const BIDAL_LOGO = require('../../assets/bidal-logo.jpeg');
+
 export default function RegisterScreen() {
   const router = useRouter();
-  const { spacing } = useTheme();
+  const { colors, shadows, spacing } = useTheme();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -124,13 +124,25 @@ export default function RegisterScreen() {
 
   return (
     <ScreenContainer scrollable keyboardAware>
-      <ScreenHeader
-        title="إنشاء حساب جديد"
-        subtitle={`انضم إلى مجتمع طلاب ${APP_CONFIG.arabicName}`}
-        trailing={<Badge label={APP_CONFIG.arabicName} tone="primary" />}
-      />
+      <View style={[styles.brandHero, { marginTop: spacing.md, marginBottom: spacing.lg }]}>
+        <View
+          style={[
+            styles.logoContainer,
+            shadows.sm,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Image source={BIDAL_LOGO} style={styles.logoImage} resizeMode="cover" />
+        </View>
+        <AppText variant="h1" color="textPrimary" align="center" style={{ marginTop: spacing.sm }}>
+          إنشاء حساب جديد
+        </AppText>
+        <AppText variant="bodySmall" color="textSecondary" align="center" style={{ marginTop: spacing.xs }}>
+          انضم إلى مجتمع طلاب {APP_CONFIG.arabicName} لتبادل كتبك وأدواتك بأمان
+        </AppText>
+      </View>
 
-      <Card>
+      <Card style={{ borderRadius: 20 }} padding="xl">
         <View style={[styles.formStack, { gap: spacing.md }]}>
           {formError ? <AuthFeedback tone="error" message={formError} /> : null}
 
@@ -152,7 +164,7 @@ export default function RegisterScreen() {
 
           <Input
             label="البريد الإلكتروني"
-            placeholder="student@example.com"
+            placeholder="student@university.edu.eg"
             value={email}
             onChangeText={(text) => {
               setEmail(text);
@@ -228,29 +240,45 @@ export default function RegisterScreen() {
             disabled={isBusy}
             onPress={() => void handleGoogleSignIn()}
           />
-
-          <Divider spacingY="xs" />
-
-          <View style={[styles.footerRow, { gap: spacing.xs }]}>
-            <AppText variant="bodySmall" color="textSecondary" align="center">
-              لديك حساب بالفعل؟
-            </AppText>
-            <Button
-              label="تسجيل الدخول"
-              variant="outline"
-              size="md"
-              fullWidth
-              disabled={isBusy}
-              onPress={() => router.replace(ROUTES.login)}
-            />
-          </View>
         </View>
       </Card>
+
+      <View style={[styles.bottomPrompt, { marginTop: spacing.lg, gap: spacing.xs }]}>
+        <AppText variant="bodySmall" color="textSecondary">
+          لديك حساب بالفعل؟
+        </AppText>
+        <Pressable
+          accessibilityRole="button"
+          disabled={isBusy}
+          onPress={() => router.replace(ROUTES.login)}
+        >
+          <AppText variant="label" color="primary">
+            تسجيل الدخول
+          </AppText>
+        </Pressable>
+      </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  brandHero: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 4,
+    overflow: 'hidden',
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
+  },
   formStack: {
     width: '100%',
     direction: 'rtl',
@@ -263,8 +291,10 @@ const styles = StyleSheet.create({
   orLine: {
     flex: 1,
   },
-  footerRow: {
-    width: '100%',
+  bottomPrompt: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    direction: 'rtl',
   },
 });

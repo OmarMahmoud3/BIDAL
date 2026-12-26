@@ -219,6 +219,7 @@ export default function EditProfileScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              style={styles.chipsScroll}
               contentContainerStyle={[styles.chipsRow, { gap: spacing.xs }]}
             >
               {EGYPT_GOVERNORATES.map((gov) => {
@@ -371,6 +372,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
+  },
+  chipsScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   chipsRow: {
     flexDirection: 'row',

@@ -7,6 +7,7 @@ export const ROUTES = {
   chatRoom: '/chat/[id]',
   profile: '/(tabs)/profile',
   profileEdit: '/profile/edit',
+  userProfile: '/users/[id]',
   blockedUsers: '/profile/blocked-users',
   notifications: '/profile/notifications',
   listingCreate: '/listings/create',

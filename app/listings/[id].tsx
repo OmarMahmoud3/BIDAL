@@ -1,14 +1,17 @@
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   AppText,
@@ -37,6 +40,7 @@ import {
   type SellerRatingSummary,
 } from '@/features/ratings';
 import { blockUser, ReportSheetCard } from '@/features/safety';
+import { useFavoritePop } from '@/shared/animations';
 import { useTheme } from '@/theme';
 import { formatEGP } from '@/utils';
 
@@ -66,7 +70,7 @@ export default function ListingDetailsScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
   const listingId = typeof params.id === 'string' ? params.id : '';
 
-  const { colors, radii, spacing } = useTheme();
+  const { colors, radii, shadows, spacing } = useTheme();
   const { width } = useWindowDimensions();
   const { user } = useAuth();
   const {
@@ -107,6 +111,10 @@ export default function ListingDetailsScreen() {
     const res = await fetchListingDetailsById(listingId);
     if (res.ok && res.data) {
       setListing(res.data);
+      const ratingRes = await fetchSellerRatingSummary(res.data.ownerId);
+      if (ratingRes.ok && ratingRes.data) {
+        setSellerRating(ratingRes.data);
+      }
     } else if (res.notFound) {
       setNotFound(true);
       setLoadError(res.errorMessage ?? 'الإعلان غير متاح.');
@@ -155,6 +163,7 @@ export default function ListingDetailsScreen() {
 
   const isFavorited = listing ? checkIsFavorited(listing.id) : false;
   const isFavLoading = listing ? checkIsTogglingFav(listing.id) : false;
+  const favoriteIconStyle = useFavoritePop(isFavorited);
 
   const handleToggleFavorite = async () => {
     if (!listing || isFavLoading) return;
@@ -219,8 +228,6 @@ export default function ListingDetailsScreen() {
     }
   };
 
-  const galleryWidth = Math.min(width - 32, 608);
-
   if (isLoading) {
     return (
       <ScreenContainer>
@@ -280,257 +287,163 @@ export default function ListingDetailsScreen() {
   const conditionLabel = CONDITION_LABELS[listing.condition];
   const priceDisplay =
     listing.transactionType === 'free'
-      ? 'مجانًا (0 ج.م)'
+      ? 'إهداء مجاني'
       : listing.transactionType === 'exchange' && !listing.priceEgp
-        ? 'للتبادل'
+        ? 'للتبادل المباشر'
         : formatEGP(listing.priceEgp);
   const locationDisplay = listing.area
-    ? `${listing.governorate} - ${listing.area}`
+    ? `${listing.governorate} — ${listing.area}`
     : listing.governorate;
 
+  const galleryWidth = Math.min(width, 640);
+
   return (
-    <ScreenContainer scrollable keyboardAware>
-      <ScreenHeader
-        title="تفاصيل الإعلان"
-        subtitle={formatPublishedDateAr(listing.createdAt)}
-        trailing={
-          <Button
-            label="رجوع"
-            variant="ghost"
-            size="sm"
-            onPress={() => router.back()}
-          />
-        }
-      />
-
-      {actionError ? (
-        <View style={{ marginBottom: spacing.md }}>
-          <AuthFeedback tone="error" message={actionError} />
-        </View>
-      ) : null}
-
-      {actionSuccess ? (
-        <View style={{ marginBottom: spacing.md }}>
-          <AuthFeedback tone="success" message={actionSuccess} />
-        </View>
-      ) : null}
-
-      {/* Image Gallery */}
+    <SafeAreaView
+      edges={['top', 'left', 'right', 'bottom']}
+      style={[styles.root, { backgroundColor: colors.background }]}
+    >
+      {/* Stitch _4 Top Bar */}
       <View
         style={[
-          styles.galleryCard,
+          styles.topBar,
           {
             backgroundColor: colors.surface,
-            borderColor: colors.border,
-            borderRadius: radii.lg,
-            marginBottom: spacing.lg,
+            borderBottomColor: colors.border,
+            paddingHorizontal: spacing.md,
           },
         ]}
       >
-        {listing.imageUrls.length > 0 ? (
-          <View>
-            <ScrollView
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={(e) => {
-                const idx = Math.round(
-                  e.nativeEvent.contentOffset.x / Math.max(galleryWidth, 1)
-                );
-                setActiveImageIndex(
-                  Math.max(0, Math.min(idx, listing.imageUrls.length - 1))
-                );
-              }}
-            >
-              {listing.imageUrls.map((url, idx) => (
-                <Image
-                  key={`${url}-${idx}`}
-                  source={{ uri: url }}
-                  style={{ width: galleryWidth, height: 240 }}
-                  resizeMode="cover"
-                />
-              ))}
-            </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="رجوع"
+          onPress={() => router.back()}
+          style={[
+            styles.circleBtn,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <MaterialIcons
+            name="arrow-forward"
+            size={20}
+            color={colors.textPrimary}
+          />
+        </Pressable>
 
-            {listing.imageUrls.length > 1 ? (
-              <View
-                style={[
-                  styles.galleryFooter,
-                  { padding: spacing.sm, gap: spacing.xs },
-                ]}
-              >
-                <AppText variant="caption" color="textMuted">
-                  {activeImageIndex + 1} / {listing.imageUrls.length}
-                </AppText>
-              </View>
-            ) : null}
-          </View>
-        ) : (
-          <View
+        <AppText variant="h3" color="textPrimary">
+          تفاصيل الإعلان
+        </AppText>
+
+        {!isOwnListing ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="إبلاغ عن الإعلان"
+            onPress={() => setShowReportBox((prev) => !prev)}
             style={[
-              styles.noImageBox,
-              { backgroundColor: colors.surfaceMuted },
+              styles.circleBtn,
+              {
+                backgroundColor: showReportBox
+                  ? colors.errorSoft
+                  : colors.surface,
+                borderColor: colors.border,
+              },
             ]}
           >
-            <FontAwesome name="book" size={40} color={colors.textMuted} />
-            <AppText
-              variant="caption"
-              color="textMuted"
-              style={{ marginTop: spacing.xs }}
-            >
-              لا توجد صور مرفقة لهذا الإعلان
-            </AppText>
-          </View>
+            <MaterialIcons
+              name="outlined-flag"
+              size={20}
+              color={showReportBox ? colors.error : colors.textSecondary}
+            />
+          </Pressable>
+        ) : (
+          <View style={styles.circleSpacer} />
         )}
       </View>
 
-      {/* Main Details Card */}
-      <Card style={{ marginBottom: spacing.lg }}>
-        <View style={[styles.stack, { gap: spacing.sm }]}>
-          <View style={[styles.badgesRow, { gap: spacing.xs }]}>
-            <Badge label={modeMeta.labelAr} tone={listing.transactionType} />
-            <Badge label={availability.labelAr} tone={availability.tone} />
-            <Badge label={conditionLabel} tone="neutral" />
-            {listing.categoryNameAr ? (
-              <Badge label={listing.categoryNameAr} tone="primary" />
-            ) : null}
-          </View>
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={{ paddingBottom: spacing.xxl }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Stitch _4 Full-Width Image Carousel with Counter & Dots */}
+        <View
+          style={[styles.galleryWrap, { backgroundColor: colors.surfaceLow }]}
+        >
+          {listing.imageUrls.length > 0 ? (
+            <>
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={(e) => {
+                  const idx = Math.round(
+                    e.nativeEvent.contentOffset.x / Math.max(galleryWidth, 1)
+                  );
+                  setActiveImageIndex(
+                    Math.max(0, Math.min(idx, listing.imageUrls.length - 1))
+                  );
+                }}
+              >
+                {listing.imageUrls.map((url, idx) => (
+                  <Image
+                    key={`${url}-${idx}`}
+                    source={{ uri: url }}
+                    style={{ width: galleryWidth, height: 260 }}
+                    resizeMode="cover"
+                  />
+                ))}
+              </ScrollView>
 
-          <AppText variant="h2" color="textPrimary">
-            {listing.title}
-          </AppText>
-
-          <AppText variant="h2" color="primary">
-            {priceDisplay}
-          </AppText>
-
-          <Divider spacingY="xs" />
-
-          <AppText variant="label" color="textPrimary">
-            الوصف
-          </AppText>
-          <AppText variant="body" color="textSecondary">
-            {listing.description}
-          </AppText>
-
-          <Divider spacingY="xs" />
-
-          <View style={{ gap: spacing.xs }}>
-            {listing.subject ? (
-              <AppText variant="bodySmall" color="textSecondary">
-                المادة الدراسية: {listing.subject}
-              </AppText>
-            ) : null}
-            {listing.gradeLevel ? (
-              <AppText variant="bodySmall" color="textSecondary">
-                الصف الدراسي: {listing.gradeLevel}
-              </AppText>
-            ) : null}
-            <View style={[styles.inlineRow, { gap: spacing.xs }]}>
-              <FontAwesome name="map-marker" size={14} color={colors.primary} />
-              <AppText variant="bodySmall" color="textSecondary">
-                المنطقة العامة: {locationDisplay}
-              </AppText>
-            </View>
-          </View>
-        </View>
-      </Card>
-
-      {/* Public Seller Card (Non-PII Only) */}
-      <Card style={{ marginBottom: spacing.lg }}>
-        <View style={[styles.sellerRow, { gap: spacing.md }]}>
-          <ProfileAvatar
-            fullName={listing.seller?.fullName}
-            avatarUrl={listing.seller?.avatarUrl}
-            size={56}
-          />
-          <View style={styles.sellerInfo}>
-            <AppText variant="caption" color="textMuted">
-              البائع / صاحب الإعلان
-            </AppText>
-            <AppText variant="h3" color="textPrimary">
-              {listing.seller?.fullName ?? 'طالب بِدَال'}
-            </AppText>
-            {listing.seller?.governorate ? (
-              <AppText variant="caption" color="textSecondary">
-                {listing.seller.area
-                  ? `${listing.seller.governorate} - ${listing.seller.area}`
-                  : listing.seller.governorate}
-              </AppText>
-            ) : null}
-            {listing.seller?.createdAt ? (
-              <AppText variant="caption" color="textMuted">
-                {formatMemberSinceAr(listing.seller.createdAt)}
-              </AppText>
-            ) : null}
-            {sellerRating ? (
-              <View style={{ marginTop: spacing.xs }}>
-                <SellerRatingSummaryBadge
-                  averageRating={sellerRating.averageRating}
-                  ratingsCount={sellerRating.ratingsCount}
-                />
-              </View>
-            ) : null}
-          </View>
-        </View>
-      </Card>
-
-      {/* Actions: Contact, Favorite, Report */}
-      <Card>
-        <View style={[styles.stack, { gap: spacing.sm }]}>
-          <Button
-            label={
-              isOwnListing
-                ? 'هذا إعلانك الخاص'
-                : listing.status !== 'active'
-                  ? 'الإعلان غير متاح للتواصل حاليًا'
-                  : 'تواصل مع البائع'
-            }
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={isContactLoading}
-            disabled={
-              isOwnListing || listing.status !== 'active' || isContactLoading
-            }
-            onPress={() => void handleContactSeller()}
-          />
-
-          <View style={[styles.secondaryActions, { gap: spacing.sm }]}>
-            <View style={styles.halfBtn}>
-              <Button
-                label={isFavorited ? 'في المفضلة' : 'إضافة للمفضلة'}
-                variant={isFavorited ? 'secondary' : 'outline'}
-                size="md"
-                fullWidth
-                loading={isFavLoading}
-                disabled={isFavLoading}
-                onPress={() => void handleToggleFavorite()}
+              {listing.imageUrls.length > 1 ? (
+                <>
+                  <View style={styles.counterPill}>
+                    <AppText variant="caption" color="textInverse">
+                      {activeImageIndex + 1} / {listing.imageUrls.length}
+                    </AppText>
+                  </View>
+                  <View style={styles.dotsRow}>
+                    {listing.imageUrls.map((_, i) => (
+                      <View
+                        key={i}
+                        style={[
+                          styles.dot,
+                          i === activeImageIndex && styles.dotActive,
+                        ]}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null}
+            </>
+          ) : (
+            <View style={styles.noImageBox}>
+              <MaterialIcons
+                name="menu-book"
+                size={44}
+                color={colors.textMuted}
               />
+              <AppText
+                variant="caption"
+                color="textMuted"
+                style={{ marginTop: spacing.xs }}
+              >
+                لا توجد صور مرفقة لهذا الإعلان
+              </AppText>
             </View>
+          )}
+        </View>
 
-            <View style={styles.halfBtn}>
-              <Button
-                label={showReportBox ? 'إغلاق البلاغ' : 'إبلاغ عن الإعلان'}
-                variant="outline"
-                size="md"
-                fullWidth
-                disabled={isOwnListing || isBlockingSeller}
-                onPress={() => setShowReportBox((prev) => !prev)}
-              />
-            </View>
-          </View>
+        <View
+          style={[
+            styles.bodyContainer,
+            { padding: spacing.lg, gap: spacing.lg },
+          ]}
+        >
+          {actionError ? (
+            <AuthFeedback tone="error" message={actionError} />
+          ) : null}
 
-          {!isOwnListing ? (
-            <Button
-              label="حظر البائع وإخفاء إعلاناته"
-              variant="ghost"
-              size="sm"
-              fullWidth
-              loading={isBlockingSeller}
-              disabled={isBlockingSeller}
-              onPress={() => void handleBlockSeller()}
-            />
+          {actionSuccess ? (
+            <AuthFeedback tone="success" message={actionSuccess} />
           ) : null}
 
           {showReportBox ? (
@@ -546,41 +459,335 @@ export default function ListingDetailsScreen() {
             />
           ) : null}
 
+          {/* Badges + Title + Price & Date */}
+          <View style={{ gap: spacing.sm }}>
+            <View style={[styles.badgesRow, { gap: spacing.xs }]}>
+              <Badge label={modeMeta.labelAr} tone={listing.transactionType} />
+              <Badge label={availability.labelAr} tone={availability.tone} />
+              <Badge label={conditionLabel} tone="neutral" />
+            </View>
+
+            <AppText variant="h2" color="textPrimary">
+              {listing.title}
+            </AppText>
+
+            <View style={styles.priceDateRow}>
+              <AppText variant="h3" color="primary" style={styles.priceNum}>
+                {priceDisplay}
+              </AppText>
+              <AppText variant="caption" color="textMuted">
+                {formatPublishedDateAr(listing.createdAt)}
+              </AppText>
+            </View>
+          </View>
+
+          {/* Stitch _4 Description & 2-Column Metadata Card */}
+          <Card>
+            <View style={[styles.stack, { gap: spacing.md }]}>
+              <AppText variant="h3" color="textPrimary">
+                الوصف والتفاصيل
+              </AppText>
+              <AppText variant="body" color="textSecondary">
+                {listing.description}
+              </AppText>
+
+              <Divider spacingY="xs" />
+
+              <View style={[styles.metaGrid, { gap: spacing.md }]}>
+                {listing.subject ? (
+                  <View style={styles.metaCell}>
+                    <AppText variant="caption" color="textMuted">
+                      المادة الدراسية
+                    </AppText>
+                    <AppText variant="label" color="textPrimary">
+                      {listing.subject}
+                    </AppText>
+                  </View>
+                ) : null}
+
+                {listing.gradeLevel ? (
+                  <View style={styles.metaCell}>
+                    <AppText variant="caption" color="textMuted">
+                      المرحلة / الصف
+                    </AppText>
+                    <AppText variant="label" color="textPrimary">
+                      {listing.gradeLevel}
+                    </AppText>
+                  </View>
+                ) : null}
+
+                <View style={styles.metaCell}>
+                  <AppText variant="caption" color="textMuted">
+                    المنطقة العامة
+                  </AppText>
+                  <AppText variant="label" color="textPrimary">
+                    {locationDisplay}
+                  </AppText>
+                </View>
+
+                {listing.categoryNameAr ? (
+                  <View style={styles.metaCell}>
+                    <AppText variant="caption" color="textMuted">
+                      التصنيف
+                    </AppText>
+                    <AppText variant="label" color="textPrimary">
+                      {listing.categoryNameAr}
+                    </AppText>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          </Card>
+
+          {/* Stitch _4 Seller Card + Rating Pill + Safety Banner */}
+          <Card>
+            <View style={[styles.stack, { gap: spacing.md }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`عرض الملف الشخصي والتقييمات لـ ${listing.seller?.fullName ?? 'طالب بِدَال'}`}
+                onPress={() =>
+                  router.push({
+                    pathname: ROUTES.userProfile,
+                    params: { id: listing.seller?.id ?? listing.ownerId },
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.sellerLinkBox,
+                  { gap: spacing.sm, opacity: pressed ? 0.8 : 1 },
+                ]}
+              >
+                <View style={[styles.sellerRow, { gap: spacing.md }]}>
+                  <ProfileAvatar
+                    fullName={listing.seller?.fullName}
+                    avatarUrl={listing.seller?.avatarUrl}
+                    size={48}
+                  />
+                  <View style={styles.flex}>
+                    <AppText variant="h3" color="textPrimary" numberOfLines={1}>
+                      {listing.seller?.fullName ?? 'طالب بِدَال'}
+                    </AppText>
+                    {listing.seller?.createdAt ? (
+                      <AppText variant="caption" color="textMuted" numberOfLines={1}>
+                        {formatMemberSinceAr(listing.seller.createdAt)}
+                      </AppText>
+                    ) : null}
+                  </View>
+
+                  <MaterialIcons
+                    name="chevron-left"
+                    size={22}
+                    color={colors.textMuted}
+                  />
+                </View>
+
+                <View style={[styles.sellerMetaFooter, { gap: spacing.sm }]}>
+                  {sellerRating ? (
+                    <View
+                      style={[
+                        styles.ratingPill,
+                        {
+                          backgroundColor: colors.warningSoft,
+                          borderRadius: radii.full,
+                        },
+                      ]}
+                    >
+                      <SellerRatingSummaryBadge
+                        averageRating={sellerRating.averageRating}
+                        ratingsCount={sellerRating.ratingsCount}
+                      />
+                    </View>
+                  ) : null}
+
+                  <AppText variant="caption" color="primary" style={styles.boldText}>
+                    عرض الملف الشخصي والتقييمات
+                  </AppText>
+                </View>
+              </Pressable>
+
+              {/* Built-in Safety Banner (Stitch _4) */}
+              <View
+                style={[
+                  styles.safetyNote,
+                  {
+                    backgroundColor: colors.surfaceLow,
+                    borderRadius: radii.md,
+                    padding: spacing.sm + 2,
+                    gap: spacing.sm,
+                  },
+                ]}
+              >
+                <MaterialIcons
+                  name="verified-user"
+                  size={18}
+                  color={colors.primary}
+                />
+                <AppText
+                  variant="caption"
+                  color="textSecondary"
+                  style={styles.flex}
+                >
+                  بِدَال وسيط للتواصل فقط؛ اتفق على التسليم في مكان عام ولا تشارك بياناتك الخاصة.
+                </AppText>
+              </View>
+
+              {!isOwnListing ? (
+                <Button
+                  label="حظر البائع وإخفاء إعلاناته"
+                  variant="ghost"
+                  size="sm"
+                  loading={isBlockingSeller}
+                  disabled={isBlockingSeller}
+                  onPress={() => void handleBlockSeller()}
+                />
+              ) : null}
+            </View>
+          </Card>
+
           {loadError ? (
             <Button
               label="إعادة التحميل"
-              variant="ghost"
+              variant="outline"
               size="sm"
               onPress={() => void fetchDetails()}
             />
           ) : null}
         </View>
-      </Card>
-    </ScreenContainer>
+      </ScrollView>
+
+      {/* Stitch _4 Sticky Bottom CTA Bar */}
+      <View
+        style={[
+          styles.stickyBar,
+          shadows.sm,
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+            paddingHorizontal: spacing.lg,
+            paddingVertical: spacing.sm + 2,
+            gap: spacing.sm,
+          },
+        ]}
+      >
+        <View style={styles.flex}>
+          <Button
+            label={
+              isOwnListing
+                ? 'هذا إعلانك الخاص'
+                : listing.status !== 'active'
+                  ? 'الإعلان غير متاح حاليًا'
+                  : 'ابدأ المحادثة'
+            }
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={isContactLoading}
+            disabled={
+              isOwnListing || listing.status !== 'active' || isContactLoading
+            }
+            onPress={() => void handleContactSeller()}
+          />
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            isFavorited ? 'إزالة من المفضلة' : 'إضافة للمفضلة'
+          }
+          disabled={isFavLoading}
+          onPress={() => void handleToggleFavorite()}
+          style={[
+            styles.favSquareBtn,
+            {
+              backgroundColor: isFavorited ? colors.errorSoft : colors.surface,
+              borderColor: isFavorited ? colors.error : colors.borderStrong,
+              borderRadius: radii.md,
+            },
+          ]}
+        >
+          <Animated.View style={favoriteIconStyle}>
+            <MaterialIcons
+              name={isFavorited ? 'favorite' : 'favorite-border'}
+              size={24}
+              color={isFavorited ? colors.error : colors.textPrimary}
+            />
+          </Animated.View>
+        </Pressable>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    direction: 'rtl',
+  },
+  flex: {
+    flex: 1,
+  },
   centerBox: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 24,
   },
-  galleryCard: {
+  topBar: {
+    height: 56,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    direction: 'rtl',
+  },
+  circleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
-    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  circleSpacer: {
+    width: 38,
+  },
+  galleryWrap: {
+    width: '100%',
+    position: 'relative',
   },
   noImageBox: {
-    height: 200,
+    height: 220,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  galleryFooter: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  counterPill: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    backgroundColor: 'rgba(24, 28, 28, 0.72)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  stack: {
+  dotsRow: {
+    position: 'absolute',
+    bottom: 14,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    gap: 5,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.55)',
+  },
+  dotActive: {
+    width: 18,
+    backgroundColor: '#FFFFFF',
+  },
+  bodyContainer: {
     width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     direction: 'rtl',
   },
   badgesRow: {
@@ -588,9 +795,31 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     direction: 'rtl',
   },
-  inlineRow: {
+  priceDateRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    direction: 'rtl',
+  },
+  priceNum: {
+    fontVariant: ['tabular-nums'],
+  },
+  stack: {
+    width: '100%',
+    direction: 'rtl',
+  },
+  metaGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    direction: 'rtl',
+  },
+  metaCell: {
+    width: '47%',
+    gap: 2,
+  },
+  sellerLinkBox: {
+    width: '100%',
     direction: 'rtl',
   },
   sellerRow: {
@@ -598,24 +827,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     direction: 'rtl',
   },
-  sellerInfo: {
-    flex: 1,
-    direction: 'rtl',
-  },
-  secondaryActions: {
+  sellerMetaFooter: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
     direction: 'rtl',
   },
-  halfBtn: {
-    flex: 1,
+  boldText: {
+    fontWeight: '600',
   },
-  reportBox: {
-    borderWidth: 1,
+  ratingPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  safetyNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
     direction: 'rtl',
   },
-  reasonChip: {
+  stickyBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    direction: 'rtl',
+  },
+  favSquareBtn: {
+    width: 54,
+    height: 54,
     borderWidth: 1,
-    minHeight: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },

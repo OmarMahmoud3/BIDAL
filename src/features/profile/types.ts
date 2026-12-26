@@ -19,6 +19,19 @@ export type ListingStatus =
 
 export type ProfileRow = Tables<'profiles'>;
 
+export interface PublicMemberProfile {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  governorate: string | null;
+  city: string | null;
+  educationStage: EducationStage | null;
+  gradeLevel: string | null;
+  bio: string | null;
+  createdAt: string;
+  isBlockedByMe: boolean;
+}
+
 export interface ProfileUpdateInput {
   fullName: string;
   governorate: string;

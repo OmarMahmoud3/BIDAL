@@ -13,6 +13,7 @@ export { useProfileData } from './hooks/useProfileData';
 export {
   fetchCurrentUserListings,
   fetchCurrentUserProfile,
+  fetchPublicUserProfile,
   updateCurrentUserProfile,
   uploadCurrentUserAvatar,
 } from './services/profileService';
@@ -24,6 +25,7 @@ export type {
   ProfileRow,
   ProfileServiceResult,
   ProfileUpdateInput,
+  PublicMemberProfile,
 } from './types';
 export {
   formatMemberSinceAr,

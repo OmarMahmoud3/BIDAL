@@ -1,5 +1,10 @@
 import React from 'react';
-import { Text, type TextProps, type TextStyle } from 'react-native';
+import {
+  I18nManager,
+  Text,
+  type TextProps,
+  type TextStyle,
+} from 'react-native';
 
 import {
   useTheme,
@@ -11,6 +16,26 @@ export interface AppTextProps extends TextProps {
   variant?: TypographyVariant;
   color?: ColorToken;
   align?: TextStyle['textAlign'];
+}
+
+/**
+ * Resolves physical right/left alignment consistently across RTL and LTR runtimes.
+ * In React Native, when `I18nManager.isRTL` is true, `Text` mirrors `'right'` to
+ * logical END (physical left) and `'left'` to logical START (physical right).
+ */
+function resolveTextAlign(
+  align: TextStyle['textAlign']
+): TextStyle['textAlign'] {
+  if (!I18nManager.isRTL) {
+    return align;
+  }
+  if (align === 'right') {
+    return 'left';
+  }
+  if (align === 'left') {
+    return 'right';
+  }
+  return align;
 }
 
 export function AppText({
@@ -30,7 +55,7 @@ export function AppText({
         {
           color: colors[color],
           writingDirection: 'rtl',
-          textAlign: align,
+          textAlign: resolveTextAlign(align),
         },
         style,
       ]}

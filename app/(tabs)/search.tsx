@@ -1,4 +1,4 @@
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
@@ -9,22 +9,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  AppText,
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ScreenHeader,
-} from '@/components';
+import { AppText, Button, Card, EmptyState } from '@/components';
 import { ROUTES } from '@/constants';
 import { AuthFeedback } from '@/features/auth';
 import { useCategories } from '@/features/categories';
 import { ProductCard } from '@/features/listings';
 import { SearchFiltersPanel, useListingSearch } from '@/features/search';
 import { useResponsive } from '@/hooks';
+import { createSubtleFadeIn } from '@/shared/animations';
 import { useTheme } from '@/theme';
 
 export default function SearchScreen() {
@@ -32,7 +27,7 @@ export default function SearchScreen() {
   const params = useLocalSearchParams<{ q?: string }>();
   const initialQuery = typeof params.q === 'string' ? params.q : '';
 
-  const { colors, layout, radii, spacing, typography } = useTheme();
+  const { colors, layout, radii, shadows, spacing, typography } = useTheme();
   const { horizontalPadding, contentMaxWidth } = useResponsive();
   const { categories } = useCategories();
 
@@ -75,8 +70,8 @@ export default function SearchScreen() {
           styles.content,
           {
             paddingHorizontal: horizontalPadding,
-            paddingTop: spacing.lg,
-            paddingBottom: spacing.xxl,
+            paddingTop: spacing.md,
+            paddingBottom: spacing.xxxl,
             maxWidth: contentMaxWidth,
             gap: spacing.md,
           },
@@ -84,42 +79,58 @@ export default function SearchScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <ScreenHeader
-          title="البحث والفلترة"
-          subtitle="ابحث بالاسم أو الكتاب أو المادة أو الصف الدراسي"
-          trailing={
-            <Button
-              label={
-                activeFilterCount > 0
-                  ? `الفلاتر (${activeFilterCount})`
-                  : showFilters
-                    ? 'إخفاء الفلاتر'
-                    : 'الفلاتر'
-              }
-              variant={
-                showFilters || activeFilterCount > 0 ? 'primary' : 'secondary'
-              }
-              size="sm"
-              onPress={() => setShowFilters((prev) => !prev)}
-            />
-          }
-        />
+        {/* Stitch _3 Header + Teal Filter Pill with Counter Badge */}
+        <View style={styles.headerRow}>
+          <AppText variant="h1" color="textPrimary">
+            البحث والفلترة
+          </AppText>
 
-        {/* Debounced Arabic RTL Search Input */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setShowFilters((prev) => !prev)}
+            style={[
+              styles.filterPillBtn,
+              {
+                backgroundColor: colors.primary,
+                borderRadius: radii.full,
+              },
+            ]}
+          >
+            <MaterialIcons name="tune" size={18} color={colors.textInverse} />
+            <AppText variant="bodySmall" color="textInverse" style={styles.boldText}>
+              الفلاتر
+            </AppText>
+            {activeFilterCount > 0 ? (
+              <View
+                style={[
+                  styles.filterCountBadge,
+                  { backgroundColor: colors.surface },
+                ]}
+              >
+                <AppText variant="caption" color="primary" style={styles.boldText}>
+                  {activeFilterCount}
+                </AppText>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+
+        {/* Stitch _3 Full-Pill Search Input */}
         <View
           style={[
-            styles.searchBox,
+            styles.searchPill,
+            shadows.sm,
             {
-              minHeight: layout.minTouchTarget,
+              minHeight: layout.minTouchTarget + 4,
               backgroundColor: colors.surface,
-              borderColor: colors.borderStrong,
-              borderRadius: radii.md,
-              paddingHorizontal: spacing.md,
+              borderColor: colors.border,
+              borderRadius: radii.full,
+              paddingHorizontal: spacing.lg,
               gap: spacing.sm,
             },
           ]}
         >
-          <FontAwesome name="search" size={16} color={colors.textMuted} />
+          <MaterialIcons name="search" size={20} color={colors.textMuted} />
           <TextInput
             value={filters.query}
             onChangeText={(text) => updateFilter('query', text)}
@@ -139,45 +150,42 @@ export default function SearchScreen() {
               accessibilityLabel="مسح نص البحث"
               onPress={() => updateFilter('query', '')}
             >
-              <FontAwesome
-                name="times-circle"
-                size={18}
-                color={colors.textMuted}
-              />
+              <MaterialIcons name="close" size={18} color={colors.textMuted} />
             </Pressable>
           ) : null}
         </View>
 
         {/* Collapsible Filters Panel */}
         {showFilters ? (
-          <SearchFiltersPanel
-            filters={filters}
-            categories={categories}
-            priceValidationError={priceValidationError}
-            onChange={updateFilter}
-            onReset={resetFilters}
-          />
+          <Animated.View entering={createSubtleFadeIn()}>
+            <SearchFiltersPanel
+              filters={filters}
+              categories={categories}
+              priceValidationError={priceValidationError}
+              onChange={updateFilter}
+              onReset={resetFilters}
+            />
+          </Animated.View>
         ) : null}
 
-        {/* Results Count Header */}
+        {/* Results Count & Clear All Row */}
         <View style={styles.resultsHeader}>
           <AppText variant="bodySmall" color="textSecondary">
             {isLoading
               ? 'جارٍ البحث...'
-              : `تم العثور على ${totalCount} ${totalCount === 1 ? 'نتيجة' : 'نتائج'}`}
+              : `${totalCount} ${totalCount === 1 ? 'نتيجة' : 'نتائج'}`}
           </AppText>
 
           {activeFilterCount > 0 || filters.query.trim().length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={resetFilters}
-            >
-              <Badge label="مسح الكل" tone="neutral" />
+            <Pressable accessibilityRole="button" onPress={resetFilters}>
+              <AppText variant="bodySmall" color="primary" style={styles.boldText}>
+                مسح الكل
+              </AppText>
             </Pressable>
           ) : null}
         </View>
 
-        {/* Results List / Loading / Error / Empty */}
+        {/* Results 2-Column Grid / Loading / Error / Empty */}
         {isLoading ? (
           <Card>
             <View style={[styles.centerBox, { gap: spacing.sm }]}>
@@ -218,13 +226,18 @@ export default function SearchScreen() {
           />
         ) : (
           <View style={{ gap: spacing.md }}>
-            {items.map((item) => (
-              <ProductCard
-                key={item.id}
-                listing={item}
-                onPress={handleOpenListing}
-              />
-            ))}
+            <View style={[styles.gridContainer, { gap: spacing.md }]}>
+              {items.map((item, idx) => (
+                <View key={item.id} style={styles.gridItem}>
+                  <ProductCard
+                    listing={item}
+                    onPress={handleOpenListing}
+                    grid
+                    entranceIndex={idx}
+                  />
+                </View>
+              ))}
+            </View>
 
             {hasMore ? (
               <Button
@@ -257,7 +270,31 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexGrow: 1,
   },
-  searchBox: {
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    direction: 'rtl',
+  },
+  filterPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  filterCountBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
+  boldText: {
+    fontWeight: '700',
+  },
+  searchPill: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
@@ -266,13 +303,22 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     writingDirection: 'rtl',
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   resultsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     direction: 'rtl',
+  },
+  gridContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    direction: 'rtl',
+  },
+  gridItem: {
+    width: '48%',
   },
   centerBox: {
     alignItems: 'center',

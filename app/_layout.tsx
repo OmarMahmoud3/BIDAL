@@ -1,3 +1,10 @@
+import {
+  IBMPlexSansArabic_400Regular,
+  IBMPlexSansArabic_500Medium,
+  IBMPlexSansArabic_600SemiBold,
+  IBMPlexSansArabic_700Bold,
+  useFonts,
+} from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -29,7 +36,9 @@ function AuthNavigator() {
     const inAuthCallback = rootSegment === 'auth';
     const onResetScreen = inAuthGroup && subSegment === 'reset-password';
 
-    if (isPasswordRecovery) {
+    const inRecovery = status === 'password_recovery' || isPasswordRecovery;
+
+    if (inRecovery) {
       if (!onResetScreen) {
         router.replace(ROUTES.resetPassword);
       }
@@ -54,6 +63,7 @@ function AuthNavigator() {
       <Stack.Screen name="profile/edit" />
       <Stack.Screen name="profile/blocked-users" />
       <Stack.Screen name="profile/notifications" />
+      <Stack.Screen name="users/[id]" />
       <Stack.Screen name="listings/create" />
       <Stack.Screen name="listings/[id]" />
       <Stack.Screen name="listings/edit/[id]" />
@@ -65,9 +75,20 @@ function AuthNavigator() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    IBMPlexSansArabic_400Regular,
+    IBMPlexSansArabic_500Medium,
+    IBMPlexSansArabic_600SemiBold,
+    IBMPlexSansArabic_700Bold,
+  });
+
   useEffect(() => {
     ensureRTL();
   }, []);
+
+  if (!fontsLoaded) {
+    return null;
+  }
 
   return (
     <SafeAreaProvider>

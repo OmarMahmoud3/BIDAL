@@ -1,14 +1,17 @@
 import { supabase } from '@/services';
 import type { ListingMode } from '@/types';
+import { isValidUuid } from '@/utils';
 
 import { AVATAR_LIMITS } from '../constants';
 import type {
   AvatarUploadAsset,
+  EducationStage,
   ListingStatus,
   ProfileListingSummary,
   ProfileRow,
   ProfileServiceResult,
   ProfileUpdateInput,
+  PublicMemberProfile,
 } from '../types';
 import { validateAvatarAsset } from '../utils/validation';
 
@@ -260,4 +263,88 @@ export async function fetchCurrentUserListings(): Promise<
   });
 
   return { ok: true, data: listings };
+}
+
+/**
+ * Fetches public non-sensitive profile data for any BIDAL member (seller or buyer).
+ * - Strictly excludes private/optional school disclosure (`school_name`), email, and phone.
+ * - Requires an authenticated session (enforced by Supabase RLS).
+ */
+export async function fetchPublicUserProfile(
+  userId: string
+): Promise<ProfileServiceResult<PublicMemberProfile> & { notFound?: boolean }> {
+  if (!isValidUuid(userId)) {
+    return {
+      ok: false,
+      notFound: true,
+      errorMessage: 'رابط الملف الشخصي غير صالح.',
+    };
+  }
+
+  const viewerId = await getVerifiedUserId();
+  if (!viewerId) {
+    return {
+      ok: false,
+      errorMessage: 'يرجى تسجيل الدخول لعرض الملف الشخصي.',
+    };
+  }
+
+  const [profileRes, blockRes] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select(
+        'id, full_name, avatar_url, governorate, city, education_stage, grade_level, bio, created_at'
+      )
+      .eq('id', userId)
+      .maybeSingle(),
+    viewerId !== userId
+      ? supabase
+          .from('user_blocks')
+          .select('blocked_id')
+          .eq('blocker_id', viewerId)
+          .eq('blocked_id', userId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+
+  if (profileRes.error) {
+    return {
+      ok: false,
+      errorMessage: 'تعذر تحميل بيانات المستخدم حاليًا. حاول مرة أخرى.',
+    };
+  }
+
+  if (!profileRes.data) {
+    return {
+      ok: false,
+      notFound: true,
+      errorMessage: 'لم يتم العثور على هذا الملف الشخصي.',
+    };
+  }
+
+  const row = profileRes.data;
+  const stage =
+    row.education_stage === 'primary' ||
+    row.education_stage === 'preparatory' ||
+    row.education_stage === 'secondary' ||
+    row.education_stage === 'university' ||
+    row.education_stage === 'other'
+      ? (row.education_stage as EducationStage)
+      : null;
+
+  return {
+    ok: true,
+    data: {
+      id: row.id,
+      fullName: row.full_name,
+      avatarUrl: row.avatar_url,
+      governorate: row.governorate,
+      city: row.city,
+      educationStage: stage,
+      gradeLevel: row.grade_level,
+      bio: row.bio,
+      createdAt: row.created_at,
+      isBlockedByMe: Boolean(blockRes.data?.blocked_id),
+    },
+  };
 }

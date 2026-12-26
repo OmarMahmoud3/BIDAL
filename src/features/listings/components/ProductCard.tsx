@@ -1,4 +1,4 @@
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, { useState } from 'react';
 import {
   Image,
@@ -8,19 +8,31 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 
-import { AppText, Badge } from '@/components';
-import { LISTING_MODES } from '@/constants';
+import { AppText } from '@/components';
+import {
+  MAX_CARD_STAGGER_INDEX,
+  MOTION_DURATIONS,
+  MOTION_VALUES,
+  useFavoritePop,
+  useOnceEntrance,
+  usePressScale,
+} from '@/shared/animations';
 import { useTheme } from '@/theme';
 import { formatEGP } from '@/utils';
 
-import { AVAILABILITY_META, CONDITION_LABELS } from '../constants';
+import { CONDITION_LABELS } from '../constants';
 import type { ListingCardItem } from '../types';
 
 export interface ProductCardProps {
   listing: ListingCardItem;
   onPress: (listingId: string) => void;
   compact?: boolean;
+  grid?: boolean;
+  isFavorited?: boolean;
+  onToggleFavorite?: (listingId: string) => void;
+  entranceIndex?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -28,50 +40,98 @@ export function ProductCard({
   listing,
   onPress,
   compact = false,
+  grid = false,
+  isFavorited,
+  onToggleFavorite,
+  entranceIndex,
   style,
 }: ProductCardProps) {
   const { colors, radii, shadows, spacing } = useTheme();
   const [imageError, setImageError] = useState(false);
 
+  const shouldAnimateEntrance =
+    entranceIndex !== undefined && entranceIndex < MAX_CARD_STAGGER_INDEX;
+  const entranceStyle = useOnceEntrance({
+    enabled: shouldAnimateEntrance,
+    delayMs: shouldAnimateEntrance
+      ? entranceIndex * MOTION_DURATIONS.cardStaggerStep
+      : 0,
+    translateY: MOTION_VALUES.cardTranslateY,
+    duration: MOTION_DURATIONS.cardEntrance,
+  });
+  const {
+    animatedStyle: pressScaleStyle,
+    onPressIn,
+    onPressOut,
+  } = usePressScale({ pressedScale: MOTION_VALUES.cardPressScale });
+  const favoriteIconStyle = useFavoritePop(Boolean(isFavorited));
+
   const showImage = Boolean(listing.coverImageUrl) && !imageError;
-  const modeMeta = LISTING_MODES[listing.transactionType];
-  const availability = AVAILABILITY_META[listing.status];
   const conditionLabel = CONDITION_LABELS[listing.condition];
-  const areaLabel = listing.area
-    ? `${listing.governorate} - ${listing.area}`
-    : listing.governorate;
+  const areaLabel = listing.area ?? listing.governorate;
+
+  const modeBadge =
+    listing.transactionType === 'exchange'
+      ? {
+          label: 'للتبادل',
+          bg: colors.modeExchangeSoft,
+          fg: colors.modeExchange,
+          icon: 'swap-horiz' as const,
+        }
+      : listing.transactionType === 'sale'
+        ? {
+            label: 'للبيع',
+            bg: colors.modeSaleSoft,
+            fg: colors.modeSale,
+            icon: null,
+          }
+        : {
+            label: 'مجاني',
+            bg: colors.modeGiftSoft,
+            fg: colors.modeGift,
+            icon: null,
+          };
 
   const priceDisplay =
     listing.transactionType === 'free'
-      ? 'مجانًا'
+      ? 'إهداء مجاني'
       : listing.transactionType === 'exchange' && !listing.priceEgp
-        ? 'للتبادل'
+        ? 'للتبادل المباشر'
         : formatEGP(listing.priceEgp);
 
+  const priceColor =
+    listing.transactionType === 'free'
+      ? 'modeGift'
+      : listing.transactionType === 'exchange'
+        ? 'modeExchange'
+        : 'textPrimary';
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${listing.title}، ${priceDisplay}`}
-      onPress={() => onPress(listing.id)}
-      style={({ pressed }) => [
-        styles.card,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          borderRadius: radii.lg,
-          overflow: 'hidden',
-        },
-        shadows.sm,
-        pressed && styles.pressed,
-        style,
-      ]}
-    >
+    <Animated.View style={[entranceStyle, pressScaleStyle, style]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${listing.title}، ${priceDisplay}`}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={() => onPress(listing.id)}
+        style={({ pressed }) => [
+          styles.card,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+            borderRadius: radii.lg,
+            overflow: 'hidden',
+          },
+          shadows.sm,
+          pressed && styles.pressed,
+        ]}
+      >
       <View
         style={[
           styles.imageBox,
           {
-            height: compact ? 124 : 156,
-            backgroundColor: colors.surfaceMuted,
+            height: grid ? 128 : compact ? 136 : 164,
+            backgroundColor: colors.surfaceLow,
           },
         ]}
       >
@@ -84,41 +144,96 @@ export function ProductCard({
           />
         ) : (
           <View style={styles.placeholder}>
-            <FontAwesome name="book" size={28} color={colors.textMuted} />
+            <MaterialIcons
+              name="menu-book"
+              size={30}
+              color={colors.textMuted}
+            />
           </View>
         )}
 
-        <View style={styles.topBadges}>
-          <Badge label={modeMeta.labelAr} tone={listing.transactionType} />
-          <Badge label={availability.labelAr} tone={availability.tone} />
+        {/* Top-Right Stitch Mode Pill */}
+        <View
+          style={[
+            styles.modePill,
+            { backgroundColor: modeBadge.bg, borderRadius: radii.full },
+          ]}
+        >
+          {modeBadge.icon ? (
+            <MaterialIcons
+              name={modeBadge.icon}
+              size={13}
+              color={modeBadge.fg}
+            />
+          ) : null}
+          <AppText
+            variant="caption"
+            style={[styles.modePillText, { color: modeBadge.fg }]}
+          >
+            {modeBadge.label}
+          </AppText>
         </View>
+
+        {/* Optional Top-Left Floating Heart Button (Stitch _9) */}
+        {onToggleFavorite ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              isFavorited ? 'إزالة من المفضلة' : 'إضافة للمفضلة'
+            }
+            onPress={(e) => {
+              e.stopPropagation();
+              onToggleFavorite(listing.id);
+            }}
+            style={[
+              styles.heartButton,
+              shadows.sm,
+              { backgroundColor: colors.surface },
+            ]}
+          >
+            <Animated.View style={favoriteIconStyle}>
+              <MaterialIcons
+                name={isFavorited ? 'favorite' : 'favorite-border'}
+                size={18}
+                color={isFavorited ? colors.error : colors.textSecondary}
+              />
+            </Animated.View>
+          </Pressable>
+        ) : null}
       </View>
 
-      <View style={[styles.body, { padding: spacing.md, gap: spacing.xs }]}>
-        <AppText variant="h3" color="textPrimary" numberOfLines={2}>
+      <View
+        style={[
+          styles.body,
+          {
+            padding: grid ? spacing.sm + 2 : spacing.md,
+            gap: spacing.xs,
+          },
+        ]}
+      >
+        <AppText
+          variant={grid ? 'label' : 'h3'}
+          color="textPrimary"
+          numberOfLines={2}
+        >
           {listing.title}
         </AppText>
 
-        <View style={styles.priceRow}>
-          <AppText variant="label" color="primary">
-            {priceDisplay}
-          </AppText>
-          <Badge label={conditionLabel} tone="neutral" />
-        </View>
+        <AppText
+          variant={grid ? 'bodySmall' : 'label'}
+          color={priceColor}
+          style={styles.priceText}
+          numberOfLines={1}
+        >
+          {priceDisplay}
+        </AppText>
 
-        <View style={[styles.locationRow, { gap: spacing.xs }]}>
-          <FontAwesome name="map-marker" size={13} color={colors.textMuted} />
-          <AppText
-            variant="caption"
-            color="textMuted"
-            numberOfLines={1}
-            style={styles.flexText}
-          >
-            {areaLabel}
-          </AppText>
-        </View>
+        <AppText variant="caption" color="textMuted" numberOfLines={1}>
+          {areaLabel} • {conditionLabel}
+        </AppText>
       </View>
-    </Pressable>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -128,7 +243,7 @@ const styles = StyleSheet.create({
     direction: 'rtl',
   },
   pressed: {
-    opacity: 0.9,
+    opacity: 0.92,
   },
   imageBox: {
     width: '100%',
@@ -143,30 +258,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  topBadges: {
+  modePill: {
     position: 'absolute',
     top: 8,
-    right: 8,
-    left: 8,
+    start: 8,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    direction: 'rtl',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  modePillText: {
+    fontWeight: '600',
+    fontSize: 11,
+  },
+  heartButton: {
+    position: 'absolute',
+    top: 8,
+    end: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   body: {
     direction: 'rtl',
   },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    direction: 'rtl',
-  },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    direction: 'rtl',
-  },
-  flexText: {
-    flex: 1,
+  priceText: {
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

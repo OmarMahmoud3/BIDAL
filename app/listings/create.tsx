@@ -525,6 +525,7 @@ export default function CreateListingScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              style={styles.horizontalScroll}
               contentContainerStyle={[styles.scrollChips, { gap: spacing.xs }]}
             >
               {EGYPT_GOVERNORATES.map((gov) => {
@@ -639,6 +640,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     direction: 'rtl',
+  },
+  horizontalScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   scrollChips: {
     flexDirection: 'row',

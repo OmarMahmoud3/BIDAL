@@ -1,8 +1,10 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Divider, EmptyState, Section } from '@/components';
+import { ROUTES } from '@/constants';
 import { AuthFeedback } from '@/features/auth';
 import { ProfileAvatar } from '@/features/profile';
 import { useTheme } from '@/theme';
@@ -40,6 +42,7 @@ export function SellerRatingsSection({
   sellerId,
   refreshSignal = 0,
 }: SellerRatingsSectionProps) {
+  const router = useRouter();
   const { colors, spacing } = useTheme();
   const [summary, setSummary] = useState<SellerRatingSummary | null>(null);
   const [items, setItems] = useState<SellerRatingItem[]>([]);
@@ -141,19 +144,31 @@ export function SellerRatingsSection({
             <Card key={item.id}>
               <View style={[styles.itemWrap, { gap: spacing.xs }]}>
                 <View style={[styles.itemHeader, { gap: spacing.sm }]}>
-                  <ProfileAvatar
-                    fullName={item.raterName}
-                    avatarUrl={item.raterAvatarUrl}
-                    size={38}
-                  />
-                  <View style={styles.flex}>
-                    <AppText variant="label" color="textPrimary" numberOfLines={1}>
-                      {item.raterName}
-                    </AppText>
-                    <AppText variant="caption" color="textMuted">
-                      {formatRatingDateAr(item.createdAt)}
-                    </AppText>
-                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`عرض ملف ${item.raterName}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: ROUTES.userProfile,
+                        params: { id: item.raterId },
+                      })
+                    }
+                    style={[styles.raterLink, { gap: spacing.sm }]}
+                  >
+                    <ProfileAvatar
+                      fullName={item.raterName}
+                      avatarUrl={item.raterAvatarUrl}
+                      size={38}
+                    />
+                    <View style={styles.flex}>
+                      <AppText variant="label" color="textPrimary" numberOfLines={1}>
+                        {item.raterName}
+                      </AppText>
+                      <AppText variant="caption" color="textMuted">
+                        {formatRatingDateAr(item.createdAt)}
+                      </AppText>
+                    </View>
+                  </Pressable>
                   <View style={[styles.starsRow, { gap: 2 }]}>
                     {[1, 2, 3, 4, 5].map((s) => (
                       <FontAwesome
@@ -166,9 +181,19 @@ export function SellerRatingsSection({
                   </View>
                 </View>
 
-                <AppText variant="caption" color="primary" numberOfLines={1}>
-                  الإعلان: {item.listingTitle}
-                </AppText>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push({
+                      pathname: ROUTES.listingDetail,
+                      params: { id: item.listingId },
+                    })
+                  }
+                >
+                  <AppText variant="caption" color="primary" numberOfLines={1}>
+                    الإعلان: {item.listingTitle}
+                  </AppText>
+                </Pressable>
 
                 {item.comment ? (
                   <>
@@ -206,6 +231,12 @@ const styles = StyleSheet.create({
     direction: 'rtl',
   },
   itemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    direction: 'rtl',
+  },
+  raterLink: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     direction: 'rtl',

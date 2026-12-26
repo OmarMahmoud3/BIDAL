@@ -1,26 +1,32 @@
 export const colors = {
-  // Brand palette — Academic Deep Teal + Warm Egyptian Amber
-  primary: '#0F4C5C',
-  primaryLight: '#1B6B7F',
-  primaryDark: '#0A3540',
-  primarySoft: '#E6F2F5',
+  // Stitch BIDAL Brand Palette (bidal_2.md)
+  primary: '#005454',
+  primaryLight: '#0D6E6E',
+  primaryDark: '#095252',
+  primarySoft: '#E6F4F4',
 
-  accent: '#D97706',
+  secondary: '#515F74',
+  secondarySoft: '#EBF1FF',
+
+  accent: '#E07A22',
   accentLight: '#F59E0B',
-  accentSoft: '#FEF3C7',
+  accentDark: '#954A00',
+  accentSoft: '#FFEDE4',
 
-  // Neutrals & Surfaces
-  background: '#F7F8FA',
+  // Neutrals & Tonal Surfaces
+  background: '#F7FAF9',
   surface: '#FFFFFF',
-  surfaceMuted: '#EEF2F5',
-  border: '#E2E8F0',
-  borderStrong: '#CBD5E1',
-  divider: '#E5E7EB',
+  surfaceLow: '#F1F4F3',
+  surfaceMuted: '#EBEEEE',
+  surfaceVariant: '#DAE5E4',
+  border: '#E6E9E8',
+  borderStrong: '#BEC9C8',
+  divider: '#E6E9E8',
 
-  // Typography (WCAG AA compliant on light surfaces)
-  textPrimary: '#111827',
-  textSecondary: '#4B5563',
-  textMuted: '#6B7280',
+  // Typography (WCAG 2.2 AA on light surfaces)
+  textPrimary: '#181C1C',
+  textSecondary: '#3E4948',
+  textMuted: '#6E7979',
   textInverse: '#FFFFFF',
 
   // Semantic feedback
@@ -28,16 +34,16 @@ export const colors = {
   successSoft: '#DCFCE7',
   warning: '#B45309',
   warningSoft: '#FEF3C7',
-  error: '#B91C1C',
-  errorSoft: '#FEE2E2',
-  info: '#1D4ED8',
-  infoSoft: '#DBEAFE',
+  error: '#BA1A1A',
+  errorSoft: '#FFDAD6',
+  info: '#0284C7',
+  infoSoft: '#E0F2FE',
 
-  // Marketplace listing modes (exchange / sale / gift)
-  modeExchange: '#0F4C5C',
-  modeExchangeSoft: '#E6F2F5',
-  modeSale: '#B45309',
-  modeSaleSoft: '#FEF3C7',
+  // Marketplace listing modes (Exchange / Sale / Gift)
+  modeExchange: '#0D6E6E',
+  modeExchangeSoft: '#E6F4F4',
+  modeSale: '#954A00',
+  modeSaleSoft: '#FFEDE4',
   modeGift: '#15803D',
   modeGiftSoft: '#DCFCE7',
 } as const;

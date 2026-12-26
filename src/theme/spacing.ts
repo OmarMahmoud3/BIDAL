@@ -9,7 +9,7 @@ export const spacing = {
   xl: 20,
   xxl: 24,
   xxxl: 32,
-  section: 40,
+  section: 32,
 } as const;
 
 export const radii = {
@@ -25,7 +25,7 @@ export const layout = {
   minTouchTarget: 44,
   maxContentWidth: 640,
   headerHeight: 56,
-  tabBarHeight: 64,
+  tabBarHeight: 72,
 } as const;
 
 export const shadows = {
@@ -33,21 +33,21 @@ export const shadows = {
   sm: Platform.select({
     ios: {
       shadowColor: '#0F172A',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.06,
-      shadowRadius: 3,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 8,
     },
     android: {
-      elevation: 2,
+      elevation: 1,
     },
     default: {},
   }),
   md: Platform.select({
     ios: {
-      shadowColor: '#0F172A',
+      shadowColor: '#005454',
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
+      shadowOpacity: 0.14,
+      shadowRadius: 10,
     },
     android: {
       elevation: 4,

@@ -1,23 +1,18 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  AppText,
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ScreenHeader,
-} from '@/components';
+import { AppText, Badge, Button, Card, EmptyState } from '@/components';
 import { ROUTES } from '@/constants';
 import { AuthFeedback } from '@/features/auth';
 import {
@@ -29,14 +24,18 @@ import { ProfileAvatar } from '@/features/profile';
 import { useResponsive } from '@/hooks';
 import { useTheme } from '@/theme';
 
+type ChatFilterTab = 'all' | 'unread';
+
 export default function ChatListScreen() {
   const router = useRouter();
-  const { colors, radii, shadows, spacing } = useTheme();
+  const { colors, layout, radii, shadows, spacing, typography } = useTheme();
   const { horizontalPadding, contentMaxWidth } = useResponsive();
 
   const [conversations, setConversations] = useState<ConversationListItem[]>(
     []
   );
+  const [searchText, setSearchText] = useState('');
+  const [activeTab, setActiveTab] = useState<ChatFilterTab>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -75,6 +74,23 @@ export default function ChatListScreen() {
     });
   };
 
+  const unreadConversationsCount = useMemo(
+    () => conversations.filter((c) => c.unreadCount > 0).length,
+    [conversations]
+  );
+
+  const filteredConversations = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return conversations.filter((c) => {
+      if (activeTab === 'unread' && c.unreadCount === 0) return false;
+      if (!q) return true;
+      return (
+        c.otherUser.fullName.toLowerCase().includes(q) ||
+        c.listingTitle.toLowerCase().includes(q)
+      );
+    });
+  }, [conversations, activeTab, searchText]);
+
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
@@ -86,8 +102,8 @@ export default function ChatListScreen() {
           styles.content,
           {
             paddingHorizontal: horizontalPadding,
-            paddingTop: spacing.lg,
-            paddingBottom: spacing.xxl,
+            paddingTop: spacing.md,
+            paddingBottom: spacing.xxxl,
             maxWidth: contentMaxWidth,
             gap: spacing.md,
           },
@@ -101,15 +117,102 @@ export default function ChatListScreen() {
           />
         }
       >
-        <ScreenHeader
-          title="المحادثات"
-          subtitle="تواصل مباشر وآمن مع الطلاب لتنسيق التبادل أو الاستلام"
-          trailing={
-            conversations.length > 0 ? (
-              <Badge label={`${conversations.length}`} tone="primary" />
-            ) : null
-          }
-        />
+        {/* Stitch _2 Header */}
+        <View style={styles.headerRow}>
+          <View style={styles.flex}>
+            <AppText variant="h1" color="textPrimary">
+              المحادثات
+            </AppText>
+            <AppText variant="caption" color="textMuted">
+              تواصل مباشر وهادئ للاتفاق على التبادل أو الاستلام
+            </AppText>
+          </View>
+          {unreadConversationsCount > 0 ? (
+            <Badge
+              label={`${unreadConversationsCount} غير مقروءة`}
+              tone="primary"
+            />
+          ) : null}
+        </View>
+
+        {/* Stitch _2 Pill Search */}
+        <View
+          style={[
+            styles.searchPill,
+            shadows.sm,
+            {
+              minHeight: layout.minTouchTarget + 2,
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: radii.full,
+              paddingHorizontal: spacing.lg,
+              gap: spacing.sm,
+            },
+          ]}
+        >
+          <MaterialIcons name="search" size={20} color={colors.textMuted} />
+          <TextInput
+            value={searchText}
+            onChangeText={setSearchText}
+            placeholder="ابحث باسم الطالب أو الإعلان..."
+            placeholderTextColor={colors.textMuted}
+            textAlign="right"
+            style={[
+              typography.bodySmall,
+              styles.searchInput,
+              { color: colors.textPrimary },
+            ]}
+          />
+        </View>
+
+        {/* Stitch _2 Filter Chips */}
+        <View style={[styles.chipsRow, { gap: spacing.sm }]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setActiveTab('all')}
+            style={[
+              styles.chipPill,
+              {
+                backgroundColor:
+                  activeTab === 'all' ? colors.primary : colors.surface,
+                borderColor:
+                  activeTab === 'all' ? colors.primary : colors.border,
+                borderRadius: radii.full,
+              },
+            ]}
+          >
+            <AppText
+              variant="bodySmall"
+              color={activeTab === 'all' ? 'textInverse' : 'textSecondary'}
+              style={styles.chipText}
+            >
+              الكل ({conversations.length})
+            </AppText>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setActiveTab('unread')}
+            style={[
+              styles.chipPill,
+              {
+                backgroundColor:
+                  activeTab === 'unread' ? colors.primary : colors.surface,
+                borderColor:
+                  activeTab === 'unread' ? colors.primary : colors.border,
+                borderRadius: radii.full,
+              },
+            ]}
+          >
+            <AppText
+              variant="bodySmall"
+              color={activeTab === 'unread' ? 'textInverse' : 'textSecondary'}
+              style={styles.chipText}
+            >
+              غير مقروءة ({unreadConversationsCount})
+            </AppText>
+          </Pressable>
+        </View>
 
         {isLoading && conversations.length === 0 ? (
           <Card>
@@ -133,13 +236,27 @@ export default function ChatListScreen() {
               />
             </View>
           </Card>
-        ) : conversations.length === 0 ? (
+        ) : filteredConversations.length === 0 ? (
           <EmptyState
             badgeLabel="المحادثات"
-            title="لا توجد محادثات حاليًا"
-            description="افتح أي إعلان واضغط على تواصل مع البائع لبدء محادثة مباشرة."
-            actionLabel="تصفح الإعلانات"
-            onActionPress={() => router.replace(ROUTES.home)}
+            title={
+              conversations.length === 0
+                ? 'لا توجد محادثات حاليًا'
+                : 'لا توجد محادثات مطابقة'
+            }
+            description={
+              conversations.length === 0
+                ? 'افتح أي إعلان واضغط على ابدأ المحادثة للتواصل مع البائع.'
+                : 'جرّب تغيير البحث أو عرض جميع المحادثات.'
+            }
+            actionLabel={
+              conversations.length === 0 ? 'تصفح الإعلانات' : 'عرض الكل'
+            }
+            onActionPress={() =>
+              conversations.length === 0
+                ? router.replace(ROUTES.home)
+                : (setSearchText(''), setActiveTab('all'))
+            }
           />
         ) : (
           <View style={{ gap: spacing.sm }}>
@@ -147,7 +264,7 @@ export default function ChatListScreen() {
               <AuthFeedback tone="error" message={errorMessage} />
             ) : null}
 
-            {conversations.map((conv) => (
+            {filteredConversations.map((conv) => (
               <Pressable
                 key={conv.id}
                 accessibilityRole="button"
@@ -157,7 +274,8 @@ export default function ChatListScreen() {
                   styles.rowCard,
                   {
                     backgroundColor: colors.surface,
-                    borderColor: colors.border,
+                    borderColor:
+                      conv.unreadCount > 0 ? colors.borderStrong : colors.border,
                     borderRadius: radii.lg,
                     padding: spacing.md,
                     gap: spacing.md,
@@ -166,13 +284,25 @@ export default function ChatListScreen() {
                   pressed && styles.pressed,
                 ]}
               >
-                <ProfileAvatar
-                  fullName={conv.otherUser.fullName}
-                  avatarUrl={conv.otherUser.avatarUrl}
-                  size={52}
-                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`عرض الملف الشخصي لـ ${conv.otherUser.fullName}`}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    router.push({
+                      pathname: ROUTES.userProfile,
+                      params: { id: conv.otherUser.id },
+                    });
+                  }}
+                >
+                  <ProfileAvatar
+                    fullName={conv.otherUser.fullName}
+                    avatarUrl={conv.otherUser.avatarUrl}
+                    size={50}
+                  />
+                </Pressable>
 
-                <View style={[styles.rowBody, { gap: spacing.xxs }]}>
+                <View style={[styles.rowBody, { gap: 3 }]}>
                   <View style={styles.topLine}>
                     <AppText
                       variant="label"
@@ -182,7 +312,10 @@ export default function ChatListScreen() {
                     >
                       {conv.otherUser.fullName}
                     </AppText>
-                    <AppText variant="caption" color="textMuted">
+                    <AppText
+                      variant="caption"
+                      color={conv.unreadCount > 0 ? 'primary' : 'textMuted'}
+                    >
                       {formatChatTimeAr(conv.lastMessageAt)}
                     </AppText>
                   </View>
@@ -208,7 +341,20 @@ export default function ChatListScreen() {
                     </AppText>
 
                     {conv.unreadCount > 0 ? (
-                      <Badge label={`${conv.unreadCount}`} tone="primary" />
+                      <View
+                        style={[
+                          styles.unreadCircle,
+                          { backgroundColor: colors.accentDark },
+                        ]}
+                      >
+                        <AppText
+                          variant="caption"
+                          color="textInverse"
+                          style={styles.unreadText}
+                        >
+                          {conv.unreadCount}
+                        </AppText>
+                      </View>
                     ) : null}
                   </View>
                 </View>
@@ -234,6 +380,37 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexGrow: 1,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    direction: 'rtl',
+  },
+  searchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    direction: 'rtl',
+  },
+  searchInput: {
+    flex: 1,
+    writingDirection: 'rtl',
+    paddingVertical: 10,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    direction: 'rtl',
+  },
+  chipPill: {
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  chipText: {
+    fontWeight: '600',
+  },
   centerBox: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -246,7 +423,7 @@ const styles = StyleSheet.create({
     direction: 'rtl',
   },
   pressed: {
-    opacity: 0.88,
+    opacity: 0.9,
   },
   rowBody: {
     flex: 1,
@@ -268,5 +445,17 @@ const styles = StyleSheet.create({
   },
   flexText: {
     flex: 1,
+  },
+  unreadCircle: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadText: {
+    fontWeight: '700',
+    fontSize: 11,
   },
 });

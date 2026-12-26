@@ -1,110 +1,184 @@
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { Tabs } from 'expo-router';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Tabs, useRouter } from 'expo-router';
+import type { ComponentProps } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppText } from '@/components';
+import { ROUTES } from '@/constants';
+import { MOTION_VALUES, usePressScale } from '@/shared/animations';
 import { useTheme } from '@/theme';
 
-const TAB_ICON_SIZE = 20;
+type TabBarProps = Parameters<
+  NonNullable<ComponentProps<typeof Tabs>['tabBar']>
+>[0];
 
-export default function TabsLayout() {
-  const { colors, layout, typography } = useTheme();
+const TAB_ROUTE_MAP: Record<string, string> = {
+  index: ROUTES.home,
+  search: ROUTES.search,
+  chat: ROUTES.chat,
+  profile: ROUTES.profile,
+};
 
-  const resolveIconColor = (color: unknown, focused: boolean): string =>
-    typeof color === 'string'
-      ? color
-      : focused
-        ? colors.primary
-        : colors.textMuted;
+function StitchBottomTabBar({ state }: TabBarProps) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { colors, shadows } = useTheme();
+  const {
+    animatedStyle: fabScaleStyle,
+    onPressIn: handleFabPressIn,
+    onPressOut: handleFabPressOut,
+  } = usePressScale({ pressedScale: MOTION_VALUES.fabPressScale });
+
+  const currentRouteName = state.routes[state.index]?.name;
+
+  const navigateTab = (name: string) => {
+    const targetPath = TAB_ROUTE_MAP[name];
+    if (targetPath) {
+      router.navigate(targetPath as never);
+    }
+  };
+
+  const renderTabItem = (
+    name: string,
+    label: string,
+    iconName: keyof typeof MaterialIcons.glyphMap
+  ) => {
+    const focused = currentRouteName === name;
+    const tint = focused ? colors.primary : colors.textMuted;
+
+    return (
+      <Pressable
+        key={name}
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: focused }}
+        onPress={() => navigateTab(name)}
+        style={styles.tabItem}
+      >
+        <MaterialIcons name={iconName} size={24} color={tint} />
+        <AppText
+          variant="caption"
+          color={focused ? 'primary' : 'textMuted'}
+          style={focused ? styles.activeLabel : undefined}
+          numberOfLines={1}
+        >
+          {label}
+        </AppText>
+      </Pressable>
+    );
+  };
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: {
+    <View
+      style={[
+        styles.barContainer,
+        shadows.sm,
+        {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          height: layout.tabBarHeight,
-          paddingBottom: 8,
-          paddingTop: 6,
-          direction: 'rtl',
+          paddingBottom: Math.max(insets.bottom, 8),
         },
-        tabBarLabelStyle: {
-          fontSize: typography.caption.fontSize,
-          fontWeight: '600',
-        },
-      }}
+      ]}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'الرئيسية',
-          tabBarAccessibilityLabel: 'الرئيسية',
-          tabBarIcon: ({ color, focused }) => (
-            <FontAwesome
-              name="home"
-              size={TAB_ICON_SIZE}
-              color={resolveIconColor(color, focused)}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="search"
-        options={{
-          title: 'البحث',
-          tabBarAccessibilityLabel: 'البحث',
-          tabBarIcon: ({ color, focused }) => (
-            <FontAwesome
-              name="search"
-              size={TAB_ICON_SIZE}
-              color={resolveIconColor(color, focused)}
-            />
-          ),
-        }}
-      />
+      {renderTabItem('index', 'الرئيسية', 'home')}
+      {renderTabItem('search', 'البحث', 'search')}
+
+      {/* Center Floating Create Listing FAB (Stitch _5 / _2 / _10) */}
+      <View style={styles.fabSlot}>
+        <Animated.View style={fabScaleStyle}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="إضافة إعلان جديد"
+            onPressIn={handleFabPressIn}
+            onPressOut={handleFabPressOut}
+            onPress={() => router.push(ROUTES.listingCreate)}
+            style={({ pressed }) => [
+              styles.fabButton,
+              shadows.md,
+              {
+                backgroundColor: pressed ? colors.primaryDark : colors.primary,
+                borderColor: colors.surface,
+              },
+            ]}
+          >
+            <MaterialIcons name="add" size={28} color={colors.textInverse} />
+          </Pressable>
+        </Animated.View>
+        <AppText
+          variant="caption"
+          color="primary"
+          style={styles.fabLabel}
+          numberOfLines={1}
+        >
+          إضافة إعلان
+        </AppText>
+      </View>
+
+      {renderTabItem('chat', 'المحادثات', 'chat-bubble-outline')}
+      {renderTabItem('profile', 'حسابي', 'person-outline')}
+    </View>
+  );
+}
+
+export default function TabsLayout() {
+  return (
+    <Tabs
+      screenOptions={{ headerShown: false }}
+      tabBar={(props) => <StitchBottomTabBar {...props} />}
+    >
+      <Tabs.Screen name="index" options={{ title: 'الرئيسية' }} />
+      <Tabs.Screen name="search" options={{ title: 'البحث' }} />
       <Tabs.Screen
         name="favorites"
         options={{
           title: 'المفضلة',
-          tabBarAccessibilityLabel: 'المفضلة',
-          tabBarIcon: ({ color, focused }) => (
-            <FontAwesome
-              name={focused ? 'heart' : 'heart-o'}
-              size={TAB_ICON_SIZE}
-              color={resolveIconColor(color, focused)}
-            />
-          ),
+          href: null,
         }}
       />
-      <Tabs.Screen
-        name="chat"
-        options={{
-          title: 'المحادثات',
-          tabBarAccessibilityLabel: 'المحادثات',
-          tabBarIcon: ({ color, focused }) => (
-            <FontAwesome
-              name={focused ? 'comments' : 'comments-o'}
-              size={TAB_ICON_SIZE}
-              color={resolveIconColor(color, focused)}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'حسابي',
-          tabBarAccessibilityLabel: 'حسابي',
-          tabBarIcon: ({ color, focused }) => (
-            <FontAwesome
-              name={focused ? 'user' : 'user-o'}
-              size={TAB_ICON_SIZE}
-              color={resolveIconColor(color, focused)}
-            />
-          ),
-        }}
-      />
+      <Tabs.Screen name="chat" options={{ title: 'المحادثات' }} />
+      <Tabs.Screen name="profile" options={{ title: 'حسابي' }} />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  barContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+    borderTopWidth: 1,
+    paddingTop: 8,
+    paddingHorizontal: 6,
+    direction: 'rtl',
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    minHeight: 46,
+  },
+  activeLabel: {
+    fontWeight: '700',
+  },
+  fabSlot: {
+    flex: 1.15,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  fabButton: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -24,
+    borderWidth: 3,
+  },
+  fabLabel: {
+    marginTop: 2,
+    fontWeight: '600',
+  },
+});
