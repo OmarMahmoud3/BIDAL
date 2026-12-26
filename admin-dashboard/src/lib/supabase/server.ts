@@ -1,17 +1,20 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
+import type { Database } from "./database.types";
 import { getSupabasePublicEnv } from "./env";
 
 /**
- * Server-side Supabase client for Server Components, Server Actions, and Route Handlers.
- * Reads and persists cookie-based sessions securely on the server without bypassing RLS.
+ * Typed server-side Supabase client for Server Components, Server Actions, and Route Handlers.
+ * - Reads and persists HTTP-only SSR cookies via Next.js `cookies()`.
+ * - Preserves PostgreSQL RLS boundaries (never uses service_role).
  */
-export async function createSupabaseServerClient() {
+export async function createSupabaseServerClient(): Promise<SupabaseClient<Database>> {
   const { url, anonKey } = getSupabasePublicEnv();
   const cookieStore = await cookies();
 
-  return createServerClient(url, anonKey, {
+  return createServerClient<Database>(url, anonKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -22,8 +25,8 @@ export async function createSupabaseServerClient() {
             cookieStore.set(name, value, options);
           }
         } catch {
-          // Called from a Server Component where cookie mutation is not permitted.
-          // Session refresh cookies are persisted by src/proxy.ts instead.
+          // Called from a read-only Server Component context where cookie mutation
+          // is disallowed; cookie persistence is handled by src/proxy.ts instead.
         }
       },
     },
