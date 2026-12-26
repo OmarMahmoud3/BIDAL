@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '@/features/auth';
 import { supabase } from '@/services';
+import { isValidUuid } from '@/utils';
 
 import { CHAT_LIMITS } from '../constants';
 import {
@@ -19,6 +20,7 @@ import {
   sortAndDedupeMessages,
   validateMessageBody,
 } from '../utils/chatHelpers';
+import { createChatRealtimeSubscription } from '../utils/chatRealtimeSubscription';
 
 export function useConversationChat(conversationId: string) {
   const { user } = useAuth();
@@ -36,13 +38,15 @@ export function useConversationChat(conversationId: string) {
 
   const lastSendTimestampRef = useRef(0);
 
-  // Initial load of conversation header + messages
+  // Initial load & conversationId switch reload
   useEffect(() => {
     let cancelled = false;
 
     const load = async () => {
-      if (!conversationId || !userId) {
+      if (!conversationId || !isValidUuid(conversationId) || !userId) {
         if (!cancelled) {
+          setHeader(null);
+          setMessages([]);
           setNotFound(true);
           setIsLoading(false);
         }
@@ -57,12 +61,15 @@ export function useConversationChat(conversationId: string) {
       if (cancelled) return;
 
       if (!headerRes.ok) {
+        setHeader(null);
+        setMessages([]);
         setNotFound(Boolean(headerRes.notFound));
         setErrorMessage(headerRes.errorMessage ?? 'تعذر فتح المحادثة.');
         setIsLoading(false);
         return;
       }
 
+      setNotFound(false);
       setHeader(headerRes.data ?? null);
       if (msgsRes.ok) {
         setMessages(sortAndDedupeMessages(msgsRes.items));
@@ -82,79 +89,35 @@ export function useConversationChat(conversationId: string) {
     };
   }, [conversationId, userId]);
 
-  // Supabase Realtime subscription (RLS-filtered server-side per participant JWT)
+  // Supabase Realtime subscription (isolated unique channel per lifecycle; RLS-filtered server-side)
   useEffect(() => {
-    if (!conversationId || !userId || notFound) return;
+    if (!conversationId || !isValidUuid(conversationId) || !userId || notFound) {
+      return;
+    }
 
-    const channel = supabase
-      .channel(`chat:${conversationId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload) => {
-          const row = payload.new as {
-            id: string;
-            conversation_id: string;
-            sender_id: string;
-            body: string;
-            read_at: string | null;
-            created_at: string;
-          };
+    const subscription = createChatRealtimeSubscription({
+      client: supabase,
+      conversationId,
+      userId,
+      onMessageInsert: (incoming) => {
+        setMessages((prev) => sortAndDedupeMessages([...prev, incoming]));
 
-          const incoming: ChatMessageItem = {
-            id: row.id,
-            conversationId: row.conversation_id,
-            senderId: row.sender_id,
-            body: row.body,
-            readAt: row.read_at,
-            createdAt: row.created_at,
-            isMine: row.sender_id === userId,
-            deliveryStatus: 'sent',
-          };
-
-          setMessages((prev) => sortAndDedupeMessages([...prev, incoming]));
-
-          if (row.sender_id !== userId) {
-            void markConversationMessagesRead(conversationId);
-          }
+        if (!incoming.isMine) {
+          void markConversationMessagesRead(conversationId);
         }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload) => {
-          const row = payload.new as { id: string; read_at: string | null };
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === row.id ? { ...m, readAt: row.read_at } : m
-            )
-          );
-        }
-      )
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          setConnectionState('connected');
-        } else if (
-          status === 'CHANNEL_ERROR' ||
-          status === 'TIMED_OUT' ||
-          status === 'CLOSED'
-        ) {
-          setConnectionState('reconnecting');
-        }
-      });
+      },
+      onMessageReadUpdate: (messageId, readAt) => {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === messageId ? { ...m, readAt } : m))
+        );
+      },
+      onConnectionStateChange: (nextState) => {
+        setConnectionState(nextState);
+      },
+    });
 
     return () => {
-      void supabase.removeChannel(channel);
+      void subscription.cleanup();
     };
   }, [conversationId, userId, notFound]);
 
@@ -229,7 +192,7 @@ export function useConversationChat(conversationId: string) {
   );
 
   const reload = useCallback(async () => {
-    if (!conversationId || !userId) return;
+    if (!conversationId || !isValidUuid(conversationId) || !userId) return;
     setIsLoading(true);
     setErrorMessage(null);
     try {
