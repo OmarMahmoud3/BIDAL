@@ -311,6 +311,25 @@ export async function signOutUser(): Promise<AuthServiceResult> {
   return { ok: true };
 }
 
+/**
+ * Terminates only the local device session (scope: 'local').
+ * Used when cancelling or completing password recovery so other active devices
+ * are not unexpectedly signed out while guaranteeing zero local session remains.
+ */
+export async function signOutLocal(): Promise<AuthServiceResult> {
+  logAuthDiagnostic('signout.local.start');
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) {
+    logAuthDiagnostic('signout.local.error', getErrorMeta(error));
+    return {
+      ok: false,
+      errorMessage: mapAuthErrorToArabic(error),
+    };
+  }
+  logAuthDiagnostic('signout.local.success');
+  return { ok: true };
+}
+
 export async function sendPasswordResetEmail(
   email: string
 ): Promise<AuthServiceResult> {

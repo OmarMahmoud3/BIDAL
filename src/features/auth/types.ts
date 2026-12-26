@@ -2,7 +2,17 @@ import type { Session, User } from '@supabase/supabase-js';
 
 import type { Tables } from '@/types';
 
-export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+export type AuthStatus =
+  | 'loading'
+  | 'authenticated'
+  | 'unauthenticated'
+  | 'password_recovery';
+
+export type PasswordRecoveryState =
+  | 'idle'
+  | 'pending'
+  | 'completed'
+  | 'cancelled';
 
 export type UserProfile = Tables<'profiles'>;
 
@@ -44,9 +54,12 @@ export interface AuthContextValue {
   user: User | null;
   profile: UserProfile | null;
   isPasswordRecovery: boolean;
+  passwordRecoveryState: PasswordRecoveryState;
+  hasRecoverySession: boolean;
   sessionExpiredNotice: boolean;
   authLinkError: string | null;
-  clearPasswordRecovery: () => void;
+  cancelPasswordRecovery: () => Promise<AuthServiceResult>;
+  completePasswordRecovery: () => Promise<AuthServiceResult>;
   clearSessionExpiredNotice: () => void;
   clearAuthLinkError: () => void;
   refreshProfile: () => Promise<void>;

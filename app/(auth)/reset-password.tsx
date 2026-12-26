@@ -25,10 +25,10 @@ export default function ResetPasswordScreen() {
   const router = useRouter();
   const { spacing } = useTheme();
   const {
-    status,
+    hasRecoverySession,
     authLinkError,
-    clearPasswordRecovery,
-    clearAuthLinkError,
+    cancelPasswordRecovery,
+    completePasswordRecovery,
   } = useAuth();
 
   const [newPassword, setNewPassword] = useState('');
@@ -38,14 +38,15 @@ export default function ResetPasswordScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const submittingRef = useRef(false);
+  const cancellingRef = useRef(false);
 
-  const hasValidRecoverySession =
-    status === 'authenticated' && !authLinkError;
+  const isBusy = isSubmitting || isCancelling;
 
   const handleUpdatePassword = async () => {
-    if (submittingRef.current) return;
+    if (submittingRef.current || cancellingRef.current) return;
 
     setFormError(null);
     setSuccessMessage(null);
@@ -78,28 +79,50 @@ export default function ResetPasswordScreen() {
 
       setNewPassword('');
       setConfirmPassword('');
-      setSuccessMessage('تم تحديث كلمة المرور بنجاح. يمكنك الآن متابعة استخدام بِدَال.');
+
+      // Clear pending recovery state and terminate the temporary recovery session
+      // locally so the user logs in cleanly with their new password.
+      await completePasswordRecovery();
+
+      setSuccessMessage(
+        'تم تحديث كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول باستخدام كلمة المرور الجديدة.'
+      );
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
-  const handleFinishRecovery = () => {
-    clearPasswordRecovery();
-    router.replace(ROUTES.tabsRoot);
-  };
-
-  const handleRequestNewLink = () => {
-    clearAuthLinkError();
-    clearPasswordRecovery();
-    router.replace(ROUTES.forgotPassword);
-  };
-
-  const handleBackToLogin = () => {
-    clearAuthLinkError();
-    clearPasswordRecovery();
+  const handleProceedToLoginAfterReset = () => {
     router.replace(ROUTES.login);
+  };
+
+  const handleCancelAndNavigate = async (
+    destination: typeof ROUTES.login | typeof ROUTES.forgotPassword
+  ) => {
+    if (cancellingRef.current || submittingRef.current) return;
+
+    setFormError(null);
+    cancellingRef.current = true;
+    setIsCancelling(true);
+
+    try {
+      const result = await cancelPasswordRecovery();
+      if (!result.ok) {
+        setFormError(
+          result.errorMessage ??
+            'تعذر إنهاء جلسة الاستعادة. يرجى التحقق من الاتصال والمحاولة مرة أخرى.'
+        );
+        return;
+      }
+
+      setNewPassword('');
+      setConfirmPassword('');
+      router.replace(destination);
+    } finally {
+      cancellingRef.current = false;
+      setIsCancelling(false);
+    }
   };
 
   return (
@@ -112,7 +135,18 @@ export default function ResetPasswordScreen() {
 
       <Card>
         <View style={[styles.stack, { gap: spacing.md }]}>
-          {!hasValidRecoverySession ? (
+          {successMessage ? (
+            <>
+              <AuthFeedback tone="success" message={successMessage} />
+              <Button
+                label="تسجيل الدخول بكلمة المرور الجديدة"
+                variant="primary"
+                size="lg"
+                fullWidth
+                onPress={handleProceedToLoginAfterReset}
+              />
+            </>
+          ) : !hasRecoverySession ? (
             <>
               <AuthFeedback
                 tone="error"
@@ -121,30 +155,28 @@ export default function ResetPasswordScreen() {
                   'رابط استعادة كلمة المرور غير صالح أو منتهي الصلاحية أو تم استخدامه بالفعل. يرجى طلب رابط جديد.'
                 }
               />
+              {formError ? (
+                <AuthFeedback tone="error" message={formError} />
+              ) : null}
               <Button
                 label="طلب رابط استعادة جديد"
                 variant="primary"
                 size="lg"
                 fullWidth
-                onPress={handleRequestNewLink}
+                loading={isCancelling}
+                disabled={isBusy}
+                onPress={() =>
+                  void handleCancelAndNavigate(ROUTES.forgotPassword)
+                }
               />
               <Button
                 label="العودة لتسجيل الدخول"
                 variant="outline"
                 size="md"
                 fullWidth
-                onPress={handleBackToLogin}
-              />
-            </>
-          ) : successMessage ? (
-            <>
-              <AuthFeedback tone="success" message={successMessage} />
-              <Button
-                label="المتابعة إلى التطبيق"
-                variant="primary"
-                size="lg"
-                fullWidth
-                onPress={handleFinishRecovery}
+                loading={isCancelling}
+                disabled={isBusy}
+                onPress={() => void handleCancelAndNavigate(ROUTES.login)}
               />
             </>
           ) : (
@@ -169,7 +201,7 @@ export default function ResetPasswordScreen() {
                 autoCorrect={false}
                 autoComplete="new-password"
                 textContentType="newPassword"
-                editable={!isSubmitting}
+                editable={!isBusy}
               />
 
               <Input
@@ -187,7 +219,7 @@ export default function ResetPasswordScreen() {
                 autoCorrect={false}
                 autoComplete="new-password"
                 textContentType="newPassword"
-                editable={!isSubmitting}
+                editable={!isBusy}
               />
 
               <Button
@@ -196,7 +228,7 @@ export default function ResetPasswordScreen() {
                 size="lg"
                 fullWidth
                 loading={isSubmitting}
-                disabled={isSubmitting}
+                disabled={isBusy}
                 onPress={() => void handleUpdatePassword()}
               />
 
@@ -207,8 +239,9 @@ export default function ResetPasswordScreen() {
                 variant="outline"
                 size="md"
                 fullWidth
-                disabled={isSubmitting}
-                onPress={handleBackToLogin}
+                loading={isCancelling}
+                disabled={isBusy}
+                onPress={() => void handleCancelAndNavigate(ROUTES.login)}
               />
             </>
           )}
