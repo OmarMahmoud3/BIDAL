@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isValidUuid } from "@/lib/utils";
+
 import {
   USER_ACCOUNT_STATUSES,
   type AdminUserListFilters,
@@ -7,11 +9,10 @@ import {
   type UserAccountStatus,
 } from "../types/user.types";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STATUS_SET = new Set<string>(USER_ACCOUNT_STATUSES);
 
 export function isValidUserUuid(value: string | null | undefined): value is string {
-  return typeof value === "string" && UUID_RE.test(value.trim());
+  return isValidUuid(value);
 }
 
 export function isUserAccountStatus(value: unknown): value is UserAccountStatus {

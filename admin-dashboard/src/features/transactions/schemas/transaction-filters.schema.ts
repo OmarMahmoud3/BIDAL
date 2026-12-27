@@ -1,3 +1,5 @@
+import { isValidUuid } from "@/lib/utils";
+
 import {
   TRANSACTION_STATUSES,
   TRANSACTION_TYPES,
@@ -9,12 +11,11 @@ import {
   type TransactionType,
 } from "../types/transaction.types";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STATUS_SET = new Set<string>(TRANSACTION_STATUSES);
 const TYPE_SET = new Set<string>(TRANSACTION_TYPES);
 
 export function isValidTransactionUuid(value: string | null | undefined): value is string {
-  return typeof value === "string" && UUID_RE.test(value.trim());
+  return isValidUuid(value);
 }
 
 export function isTransactionStatus(value: unknown): value is TransactionStatus {
