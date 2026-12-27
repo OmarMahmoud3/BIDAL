@@ -1,0 +1,46 @@
+# Monorepo directories not needed for mobile-app EAS builds
+admin-dashboard/
+docs/
+supabase/
+stitch_bidal_ui_ux_redesign_system/
+.claude/
+
+# Dependencies & caches
+node_modules/
+**/node_modules/
+.expo/
+**/.expo/
+.next/
+**/.next/
+dist/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+
+# Native build outputs & secrets
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+/ios
+/android
+mobile-app/ios/
+mobile-app/android/
+
+# Local env & debug
+.env
+.env.*
+.env*.local
+!.env.example
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+.metro-health-check*
+
+# Ensure Firebase config is always included in Android EAS builds
+!mobile-app/google-services.json

@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.bidal.app",
+      "googleServicesFile": "./google-services.json",
       "icon": "./assets/icon.png",
       "adaptiveIcon": {
         "backgroundColor": "#0A6565",
@@ -53,7 +54,7 @@
           "resizeMode": "contain"
         }
       ],
-      "@react-native-google-signin/google-signin"
+      "expo-secure-store"
     ],
     "extra": {
       "supportsRTL": true,

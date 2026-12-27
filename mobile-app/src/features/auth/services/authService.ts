@@ -2,6 +2,7 @@ import type { EmailOtpType, User } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
+import { deactivateCurrentDevicePushToken } from '@/features/notifications/services/notificationsService';
 import { supabase } from '@/services';
 
 import type {
@@ -299,6 +300,9 @@ export async function signInWithGoogle(): Promise<AuthServiceResult> {
 
 export async function signOutUser(): Promise<AuthServiceResult> {
   logAuthDiagnostic('signout.start');
+  // Deactivate current device push token BEFORE clearing JWT so the next account
+  // signing into this device can register cleanly without stale token cross-delivery.
+  await deactivateCurrentDevicePushToken();
   const { error } = await supabase.auth.signOut();
   if (error) {
     logAuthDiagnostic('signout.error', getErrorMeta(error));

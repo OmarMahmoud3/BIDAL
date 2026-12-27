@@ -1,7 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import {
   AndroidImportance,
+  AndroidNotificationVisibility,
   getExpoPushTokenAsync,
   getPermissionsAsync,
   requestPermissionsAsync,
@@ -21,6 +23,10 @@ import {
   type NotificationType,
   type PushDispatchEvent,
 } from '../types';
+import {
+  ensureDeviceInstallationRegistered,
+  signPushOwnershipChallenge,
+} from './installationKeyService';
 
 export interface NotificationsActionResult<T = void> {
   ok: boolean;
@@ -28,7 +34,11 @@ export interface NotificationsActionResult<T = void> {
   errorMessage?: string;
 }
 
+const LAST_PUSH_TOKEN_STORAGE_KEY = 'bidal:push:last_registered_token_v1';
+const DEACTIVATE_TIMEOUT_MS = 3_000;
+
 let handlerConfigured = false;
+let channelsConfigured = false;
 let lastRegisteredToken: string | null = null;
 
 export function setupForegroundNotificationHandler(): void {
@@ -45,14 +55,45 @@ export function setupForegroundNotificationHandler(): void {
   });
 }
 
-async function ensureAndroidChannel(): Promise<void> {
-  if (Platform.OS !== 'android') return;
-  await setNotificationChannelAsync('bidal-default', {
-    name: 'إشعارات بِدَال',
+/**
+ * Configures all Android notification channels with HIGH importance
+ * and strict PRIVATE lock-screen visibility (never PUBLIC).
+ */
+async function ensureAndroidChannels(): Promise<void> {
+  if (Platform.OS !== 'android' || channelsConfigured) return;
+
+  const baseConfig = {
     importance: AndroidImportance.HIGH,
+    lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
     vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#0F4C5C',
-  });
+    lightColor: '#0A6565',
+    sound: 'default' as const,
+  };
+
+  await Promise.all([
+    setNotificationChannelAsync('bidal-messages', {
+      ...baseConfig,
+      name: 'رسائل المحادثات',
+      description: 'تنبيهات الرسائل الجديدة في المحادثات',
+    }),
+    setNotificationChannelAsync('bidal-listings', {
+      ...baseConfig,
+      name: 'تحديثات الإعلانات',
+      description: 'تنبيهات تحديثات الإعلانات وتغيير حالتها',
+    }),
+    setNotificationChannelAsync('bidal-admin', {
+      ...baseConfig,
+      name: 'إشعارات الإدارة',
+      description: 'إشعارات وتنبيهات مهمة من إدارة بِدَال',
+    }),
+    setNotificationChannelAsync('bidal-default', {
+      ...baseConfig,
+      name: 'إشعارات بِدَال',
+      description: 'إشعارات تطبيق بِدَال العامة',
+    }),
+  ]);
+
+  channelsConfigured = true;
 }
 
 function getEasProjectId(): string | null {
@@ -67,9 +108,101 @@ function getEasProjectId(): string | null {
   return null;
 }
 
+async function cacheRegisteredToken(token: string): Promise<void> {
+  lastRegisteredToken = token;
+  try {
+    await AsyncStorage.setItem(LAST_PUSH_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Non-blocking local cache write
+  }
+}
+
+async function readAndClearCachedToken(): Promise<string | null> {
+  let token = lastRegisteredToken;
+  lastRegisteredToken = null;
+  try {
+    if (!token) {
+      token = await AsyncStorage.getItem(LAST_PUSH_TOKEN_STORAGE_KEY);
+    }
+    await AsyncStorage.removeItem(LAST_PUSH_TOKEN_STORAGE_KEY);
+  } catch {
+    // Non-blocking local cache read
+  }
+  return token;
+}
+
+async function completeOwnershipTransferWithPoP(params: {
+  userId: string;
+  installationId: string;
+  expoPushToken: string;
+  platform: 'android' | 'ios';
+  deviceName: string | null;
+}): Promise<boolean> {
+  const { data: challengeData, error: challengeErr } =
+    await supabase.functions.invoke('verify-installation-push-registration', {
+      body: {
+        action: 'request_challenge',
+        installationId: params.installationId,
+        expoPushToken: params.expoPushToken,
+      },
+    });
+
+  if (challengeErr || !challengeData) {
+    return false;
+  }
+
+  const parsedChallenge = challengeData as {
+    ok?: boolean;
+    challengeId?: string;
+    nonce?: string;
+  };
+
+  if (
+    parsedChallenge.ok !== true ||
+    !parsedChallenge.challengeId ||
+    !parsedChallenge.nonce
+  ) {
+    return false;
+  }
+
+  const signatureHex = await signPushOwnershipChallenge({
+    challengeId: parsedChallenge.challengeId,
+    userId: params.userId,
+    installationId: params.installationId,
+    expoPushToken: params.expoPushToken,
+    nonce: parsedChallenge.nonce,
+  });
+
+  if (!signatureHex) {
+    return false;
+  }
+
+  const { data: verifyData, error: verifyErr } =
+    await supabase.functions.invoke('verify-installation-push-registration', {
+      body: {
+        action: 'verify_transfer',
+        challengeId: parsedChallenge.challengeId,
+        installationId: params.installationId,
+        expoPushToken: params.expoPushToken,
+        nonce: parsedChallenge.nonce,
+        signatureHex,
+        platform: params.platform,
+        deviceName: params.deviceName,
+      },
+    });
+
+  if (verifyErr || !verifyData) {
+    return false;
+  }
+
+  return (verifyData as { ok?: boolean }).ok === true;
+}
+
 export async function registerDevicePushToken(
   requestPermissionIfNeeded: boolean
-): Promise<NotificationsActionResult<{ registered: boolean; permissionStatus: string }>> {
+): Promise<
+  NotificationsActionResult<{ registered: boolean; permissionStatus: string }>
+> {
   if (Platform.OS === 'web') {
     return {
       ok: true,
@@ -93,7 +226,7 @@ export async function registerDevicePushToken(
   }
 
   try {
-    await ensureAndroidChannel();
+    await ensureAndroidChannels();
 
     const { status: existingStatus } = await getPermissionsAsync();
     let finalStatus = existingStatus;
@@ -128,30 +261,60 @@ export async function registerDevicePushToken(
       };
     }
 
+    const installation = await ensureDeviceInstallationRegistered();
+    if (!installation) {
+      return {
+        ok: false,
+        errorMessage: 'تعذر تهيئة هوية الجهاز لتسجيل الإشعارات.',
+      };
+    }
+
     const platform: 'android' | 'ios' =
       Platform.OS === 'ios' ? 'ios' : 'android';
+    const deviceName = Device.modelName ?? null;
 
-    const { error } = await supabase.from('push_tokens').upsert(
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      'register_my_push_token',
       {
-        user_id: user.id,
-        expo_push_token: expoPushToken,
-        platform,
-        device_name: Device.modelName ?? null,
-        is_active: true,
-        last_used_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id,expo_push_token' }
+        p_expo_push_token: expoPushToken,
+        p_platform: platform,
+        p_installation_id: installation.installationId,
+        p_device_name: deviceName,
+      }
     );
 
-    if (error) {
+    if (rpcError || !rpcData) {
       return {
         ok: false,
         errorMessage: 'تعذر حفظ رمز الإشعارات على الخادم.',
       };
     }
 
-    lastRegisteredToken = expoPushToken;
+    const result = rpcData as { status?: string; registered?: boolean };
+
+    if (result.status === 'challenge_required') {
+      const transferred = await completeOwnershipTransferWithPoP({
+        userId: user.id,
+        installationId: installation.installationId,
+        expoPushToken,
+        platform,
+        deviceName,
+      });
+
+      if (!transferred) {
+        return {
+          ok: false,
+          errorMessage: 'تعذر التحقق من ملكية هذا الجهاز لتسجيل الإشعارات.',
+        };
+      }
+    } else if (result.registered !== true) {
+      return {
+        ok: false,
+        errorMessage: 'تعذر تفعيل رمز الإشعارات على الخادم.',
+      };
+    }
+
+    await cacheRegisteredToken(expoPushToken);
     return {
       ok: true,
       data: { registered: true, permissionStatus: finalStatus },
@@ -164,25 +327,24 @@ export async function registerDevicePushToken(
   }
 }
 
+/**
+ * Deactivates the device's active push token for the current authenticated user.
+ * MUST be invoked BEFORE supabase.auth.signOut() while the JWT is still valid.
+ * Bounded by a 3s timeout so sign-out never hangs offline.
+ */
 export async function deactivateCurrentDevicePushToken(): Promise<void> {
-  if (!lastRegisteredToken) return;
-  const tokenToDisable = lastRegisteredToken;
-  lastRegisteredToken = null;
+  const tokenToDisable = await readAndClearCachedToken();
+  if (!tokenToDisable) return;
 
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+    const rpcCall = supabase.rpc('deactivate_my_push_token', {
+      p_expo_push_token: tokenToDisable,
+    });
 
-    await supabase
-      .from('push_tokens')
-      .update({
-        is_active: false,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('user_id', user.id)
-      .eq('expo_push_token', tokenToDisable);
+    await Promise.race([
+      rpcCall,
+      new Promise<void>((resolve) => setTimeout(resolve, DEACTIVATE_TIMEOUT_MS)),
+    ]);
   } catch {
     // Non-blocking cleanup on sign-out or opt-out
   }
@@ -318,22 +480,16 @@ export async function markNotificationRead(
 }
 
 /**
- * Triggers the server-side Edge Function to deliver any pending notification
- * created by PostgreSQL triggers for this verified entity.
- * Never throws: push failure must never break chat/transaction/listing actions.
+ * Kept as a safe no-op for caller compatibility.
+ * Push dispatch is now triggered automatically on the backend by the
+ * `dispatch_push_on_notification_insert` Database Webhook -> `dispatch-push-webhook`
+ * using atomic `claim_token` fencing, preventing duplicate sends or client races.
  */
 export function triggerServerPushDispatch(
-  event: PushDispatchEvent,
-  entityId: string
+  _event: PushDispatchEvent,
+  _entityId: string
 ): void {
-  if (!isValidUuid(entityId)) return;
-  void supabase.functions
-    .invoke('send-push-notification', {
-      body: { event, entityId },
-    })
-    .catch(() => {
-      // Delivery failures are logged safely in public.notifications.push_status
-    });
+  // Server-driven via Database Webhook on public.notifications INSERT
 }
 
 export function resolveNotificationNavigationTarget(

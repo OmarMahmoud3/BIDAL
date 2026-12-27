@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useRef } from 'react';
 
 import { useAuth } from '@/features/auth';
 import {
-  deactivateCurrentDevicePushToken,
   fetchNotificationPreferences,
   markNotificationRead,
   registerDevicePushToken,
@@ -17,28 +16,25 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { status, user } = useAuth();
   const lastHandledResponseIdRef = useRef<string | null>(null);
-  const prevUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setupForegroundNotificationHandler();
   }, []);
 
-  // Register push token for authenticated users (respecting user preferences)
+  // Register push token strictly for normal authenticated sessions (never during password_recovery)
   useEffect(() => {
     let cancelled = false;
 
     const syncToken = async () => {
       if (status === 'authenticated' && user?.id) {
-        prevUserIdRef.current = user.id;
         const prefsRes = await fetchNotificationPreferences();
         if (cancelled) return;
-        const pushEnabled = prefsRes.ok ? (prefsRes.data?.pushEnabled ?? true) : true;
+        const pushEnabled = prefsRes.ok
+          ? (prefsRes.data?.pushEnabled ?? true)
+          : true;
         if (pushEnabled) {
           await registerDevicePushToken(true);
         }
-      } else if (status === 'unauthenticated' && prevUserIdRef.current) {
-        prevUserIdRef.current = null;
-        await deactivateCurrentDevicePushToken();
       }
     };
 
@@ -48,12 +44,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     };
   }, [status, user?.id]);
 
-  // Open linked screen when user taps a notification (warm or cold start)
+  // Open linked screen when user taps a notification (warm or cold start).
+  // Strictly gated on status === 'authenticated' (blocks unauthenticated & password_recovery).
   useEffect(() => {
     if (status !== 'authenticated') return;
+    let active = true;
 
-    const handleResponse = (response: Notifications.NotificationResponse | null) => {
-      if (!response) return;
+    const handleResponse = (
+      response: Notifications.NotificationResponse | null
+    ) => {
+      if (!active || !response) return;
       const responseId = response.notification.request.identifier;
       if (lastHandledResponseIdRef.current === responseId) return;
       lastHandledResponseIdRef.current = responseId;
@@ -78,6 +78,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       Notifications.addNotificationResponseReceivedListener(handleResponse);
 
     return () => {
+      active = false;
       subscription.remove();
     };
   }, [router, status]);

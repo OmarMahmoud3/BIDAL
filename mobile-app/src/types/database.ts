@@ -779,7 +779,19 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      deactivate_my_push_token: {
+        Args: { p_expo_push_token: string }
+        Returns: boolean
+      }
+      register_my_push_token: {
+        Args: {
+          p_device_name?: string | null
+          p_expo_push_token: string
+          p_installation_id: string
+          p_platform: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
