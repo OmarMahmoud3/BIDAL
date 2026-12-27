@@ -1,10 +1,8 @@
 import { z } from "zod";
 
-export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isValidUuid, UUID_PATTERN } from "@/lib/utils";
 
-export function isValidUuid(value: string): boolean {
-  return UUID_PATTERN.test(value.trim());
-}
+export { isValidUuid, UUID_PATTERN };
 
 export const AUDIENCE_TYPE_SCHEMA = z.enum(["single_user", "governorate", "all_active_users"]);
 
@@ -89,6 +87,19 @@ export const sendNotificationCampaignInputSchema = z
   });
 
 export type SendNotificationCampaignInput = z.infer<typeof sendNotificationCampaignInputSchema>;
+
+export const deleteNotificationCampaignInputSchema = z.object({
+  campaignId: z.string().trim().refine(isValidUuid, {
+    message: "معرّف حملة الإشعارات غير صالح.",
+  }),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "يرجى كتابة سبب واضح للحذف (5 أحرف على الأقل).")
+    .max(300, "سبب الحذف يجب ألا يتجاوز 300 حرف."),
+});
+
+export type DeleteNotificationCampaignInput = z.infer<typeof deleteNotificationCampaignInputSchema>;
 
 export interface CampaignPaginationInput {
   page?: number;

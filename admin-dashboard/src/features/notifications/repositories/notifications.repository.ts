@@ -5,12 +5,14 @@ import { normalizeSupabaseError } from "@/lib/supabase";
 
 import type {
   AudiencePreviewInput,
+  DeleteNotificationCampaignInput,
   SendNotificationCampaignInput,
 } from "../schemas/notification.schema";
 import type {
   AudiencePreviewResult,
   CampaignDeliveryStats,
   CampaignErrorBreakdownItem,
+  DeleteNotificationCampaignResult,
   NotificationAudienceType,
   NotificationCampaignDetail,
   NotificationCampaignListItem,
@@ -60,6 +62,12 @@ function mapRpcError(error: { message?: string; code?: string }): Error {
   }
   if (msg.includes("AUDIENCE_LIMIT_EXCEEDED")) {
     return new Error("عدد المستلمين يتجاوز الحد الأقصى المسموح به للحملة الواحدة (5000 مستخدم).");
+  }
+  if (msg.includes("CAMPAIGN_NOT_FOUND") || error.code === "P0002") {
+    return new Error("حملة الإشعارات غير موجودة أو تم حذفها بالفعل.");
+  }
+  if (msg.includes("INVALID_REASON")) {
+    return new Error("سبب الحذف يجب أن يكون بين 5 و300 حرف.");
   }
   if (msg.includes("FORBIDDEN") || error.code === "42501") {
     return new Error("لا تملك صلاحية إرسال أو عرض الإشعارات الإدارية.");
@@ -228,5 +236,30 @@ export async function getNotificationCampaignDetailFromDb(
     createdAt: asString(payload.created_at),
     delivery,
     errorBreakdown,
+  };
+}
+
+export async function deleteNotificationCampaignInDb(
+  client: AdminDbClient,
+  input: DeleteNotificationCampaignInput
+): Promise<DeleteNotificationCampaignResult> {
+  const { data, error } = await client.rpc("admin_delete_notification_campaign", {
+    p_campaign_id: input.campaignId,
+    p_reason: input.reason,
+  });
+
+  if (error) {
+    throw mapRpcError(error);
+  }
+
+  const payload: unknown = data;
+  if (!isRecord(payload)) {
+    throw new Error("استجابة غير متوقعة أثناء حذف حملة الإشعارات.");
+  }
+
+  return {
+    campaignId: asString(payload.campaign_id, input.campaignId),
+    deletedNotificationsCount: asNumber(payload.deleted_notifications_count),
+    deletedAt: asString(payload.deleted_at),
   };
 }

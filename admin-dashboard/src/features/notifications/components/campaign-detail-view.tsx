@@ -11,9 +11,11 @@ import type {
   NotificationAudienceType,
   NotificationCampaignDetail,
 } from "../types/notification.types";
+import { DeleteCampaignCard } from "./delete-campaign-card";
 
 export interface CampaignDetailViewProps {
   campaign: NotificationCampaignDetail;
+  canDelete?: boolean;
 }
 
 const AUDIENCE_LABEL: Record<NotificationAudienceType, string> = {
@@ -33,7 +35,7 @@ function formatDateTime(iso: string): string {
   }
 }
 
-export function CampaignDetailView({ campaign }: CampaignDetailViewProps) {
+export function CampaignDetailView({ campaign, canDelete = false }: CampaignDetailViewProps) {
   const template = getNotificationTemplate(campaign.templateKey);
 
   return (
@@ -178,6 +180,13 @@ export function CampaignDetailView({ campaign }: CampaignDetailViewProps) {
           )}
         </CardContent>
       </Card>
+
+      <DeleteCampaignCard
+        campaignId={campaign.id}
+        campaignTitle={campaign.title}
+        totalNotifications={campaign.delivery.total}
+        canDelete={canDelete}
+      />
 
       <div>
         <Button asChild variant="outline">

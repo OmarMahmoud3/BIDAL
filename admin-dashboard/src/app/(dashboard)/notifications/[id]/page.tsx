@@ -18,8 +18,10 @@ interface NotificationDetailPageProps {
 }
 
 export default async function NotificationDetailPage({ params }: NotificationDetailPageProps) {
+  let actorRole: string = "";
   try {
-    await requirePermission("notifications.send", { redirectOnFailure: true });
+    const admin = await requirePermission("notifications.send", { redirectOnFailure: true });
+    actorRole = admin.role;
   } catch (err) {
     const message =
       err instanceof AuthorizationError
@@ -63,6 +65,9 @@ export default async function NotificationDetailPage({ params }: NotificationDet
     notFound();
   }
 
+  const canDelete =
+    result.data.audienceType !== "all_active_users" || actorRole === "super_admin";
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -74,7 +79,7 @@ export default async function NotificationDetailPage({ params }: NotificationDet
           { label: "تفاصيل الحملة" },
         ]}
       />
-      <CampaignDetailView campaign={result.data} />
+      <CampaignDetailView campaign={result.data} canDelete={canDelete} />
     </div>
   );
 }

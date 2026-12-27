@@ -26,6 +26,12 @@ export interface SendNotificationCampaignResult {
   createdAt: string;
 }
 
+export interface DeleteNotificationCampaignResult {
+  campaignId: string;
+  deletedNotificationsCount: number;
+  deletedAt: string;
+}
+
 export interface NotificationCampaignListItem {
   id: string;
   title: string;

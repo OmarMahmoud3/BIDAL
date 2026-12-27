@@ -1099,6 +1099,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_delete_notification_campaign: {
+        Args: { p_campaign_id: string; p_reason: string };
+        Returns: Json;
+      };
       admin_send_notification_campaign: {
         Args: {
           p_audience_type: string;

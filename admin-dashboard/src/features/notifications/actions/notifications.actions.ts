@@ -6,14 +6,17 @@ import type { AdminActionResult } from "@/features/auth";
 
 import type {
   AudiencePreviewInput,
+  DeleteNotificationCampaignInput,
   SendNotificationCampaignInput,
 } from "../schemas/notification.schema";
 import {
+  deleteAdminNotificationCampaign,
   previewAdminNotificationAudience,
   sendAdminNotificationCampaign,
 } from "../services/notifications.service";
 import type {
   AudiencePreviewResult,
+  DeleteNotificationCampaignResult,
   SendNotificationCampaignResult,
 } from "../types/notification.types";
 
@@ -31,6 +34,21 @@ export async function sendNotificationCampaignAction(
   if (result.ok) {
     revalidatePath("/notifications");
     revalidatePath(`/notifications/${result.data.campaignId}`);
+    revalidatePath("/");
+  }
+
+  return result;
+}
+
+export async function deleteNotificationCampaignAction(
+  input: DeleteNotificationCampaignInput
+): Promise<AdminActionResult<DeleteNotificationCampaignResult>> {
+  const result = await deleteAdminNotificationCampaign(input);
+
+  if (result.ok) {
+    revalidatePath("/notifications");
+    revalidatePath(`/notifications/${result.data.campaignId}`);
+    revalidatePath("/audit-logs");
     revalidatePath("/");
   }
 

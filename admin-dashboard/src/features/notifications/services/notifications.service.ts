@@ -7,6 +7,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
 }
 
 import {
+  deleteNotificationCampaignInDb,
   getNotificationCampaignDetailFromDb,
   listNotificationCampaignsFromDb,
   previewNotificationAudienceFromDb,
@@ -16,6 +17,8 @@ import {
   type AudiencePreviewInput,
   audiencePreviewInputSchema,
   type CampaignPaginationInput,
+  type DeleteNotificationCampaignInput,
+  deleteNotificationCampaignInputSchema,
   isValidUuid,
   normalizeCampaignPagination,
   type SendNotificationCampaignInput,
@@ -23,6 +26,7 @@ import {
 } from "../schemas/notification.schema";
 import type {
   AudiencePreviewResult,
+  DeleteNotificationCampaignResult,
   NotificationCampaignDetail,
   NotificationCampaignListResult,
   SendNotificationCampaignResult,
@@ -149,6 +153,36 @@ export async function getAdminNotificationCampaignDetail(
       ok: false,
       code: "OPERATION_FAILED",
       message: getErrorMessage(err, "تعذر تحميل تفاصيل الحملة."),
+    };
+  }
+}
+
+export async function deleteAdminNotificationCampaign(
+  rawInput: DeleteNotificationCampaignInput
+): Promise<AdminActionResult<DeleteNotificationCampaignResult>> {
+  try {
+    await requirePermission("notifications.send");
+
+    const parsed = deleteNotificationCampaignInputSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "بيانات حذف الحملة غير صالحة.",
+      };
+    }
+
+    const client = await createSupabaseServerClient();
+    const result = await deleteNotificationCampaignInDb(client, parsed.data);
+    return { ok: true, data: result };
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return { ok: false, code: err.code, message: err.message };
+    }
+    return {
+      ok: false,
+      code: "OPERATION_FAILED",
+      message: getErrorMessage(err, "تعذر حذف حملة الإشعارات."),
     };
   }
 }
